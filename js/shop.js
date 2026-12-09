@@ -5,7 +5,13 @@ const OCC = { "Ulang tahun": "Selamat ulang tahun! Semoga selalu bahagia dan seh
 async function boot() {
   const [s, a] = await Promise.all([db.from("settings").select().maybeSingle(), db.from("areas").select().eq("active", true).order("name")]);
   settings = s.data || {}; areas = a.data || [];
-  if (settings.whatsapp) { $("wa").href = "https://wa.me/" + settings.whatsapp; $("wa").hidden = false; $("wa2").href = "https://wa.me/" + settings.whatsapp + "?text=" + encodeURIComponent("Halo kak Vita, saya mau tanya ketersediaan dan ongkir pengiriman ke area ..."); $("wa2").hidden = false; }
+  if (settings.whatsapp) {
+    const waC = "https://wa.me/" + settings.whatsapp + "?text=" + encodeURIComponent("Halo kak Vita, saya bingung pilih buket dan mau konsultasi dulu ya.");
+    $("wa").href = "https://wa.me/" + settings.whatsapp; $("wa").hidden = false;
+    $("wa2").href = "https://wa.me/" + settings.whatsapp + "?text=" + encodeURIComponent("Halo kak Vita, saya mau tanya ketersediaan dan ongkir pengiriman ke area ..."); $("wa2").hidden = false;
+    if ($("wa3")) { $("wa3").href = waC; $("wa3").hidden = false; }
+    if ($("waf")) { $("waf").href = waC; $("waf").hidden = false; }
+  }
   save(); route();
 }
 async function route() {
