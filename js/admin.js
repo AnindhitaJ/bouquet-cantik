@@ -97,20 +97,20 @@ const tog = async (t, id, v, fn) => { await db.from(t).update({ active: v }).eq(
 const rm = async (t, id, fn) => { if (confirm("Hapus?")) { await db.from(t).delete().eq("id", id); fn(); } };
 async function addon() {
   const { data: l } = await db.from("addons").select().order("name");
-  $("app").innerHTML = `<h1>Add-on</h1><div class="box"><div class="two"><div><label for="an">Nama</label><input id="an" placeholder="Cokelat"></div><div><label for="ap">Harga (Rp)</label><input id="ap" type="number"></div></div><button class="btn" onclick="saveA()">Tambah add-on</button><p class="mut">Atur add-on mana yang tersedia di tiap produk lewat menu Produk.</p></div>` +
+  $("app").innerHTML = `<h1>Add-on</h1><div class="box"><div class="two"><div><label for="an">Nama</label><input id="an" placeholder="Cokelat"></div><div><label for="ap">Harga</label><div class="rpwrap"><span>Rp</span><input id="ap" type="text" inputmode="numeric" placeholder="25.000" oninput="rpIn(this)"></div></div></div><button class="btn" onclick="saveA()">Tambah add-on</button><p class="mut">Atur add-on mana yang tersedia di tiap produk lewat menu Produk.</p></div>` +
     (l || []).map((a) => `<div class="box sum"><span><b>${esc(a.name)}</b> ${a.active ? "" : "(nonaktif)"}<br><span class="price">${rp(a.price)}</span></span><span><button class="btn alt sm" onclick="tog('addons','${a.id}',${!a.active},addon)">${a.active ? "Nonaktifkan" : "Aktifkan"}</button> <button class="btn alt sm" onclick="rm('addons','${a.id}',addon)">Hapus</button></span></div>`).join("");
 }
-async function saveA() { if (!$("an").value.trim() || !+$("ap").value) return; await db.from("addons").insert({ name: $("an").value.trim(), price: +$("ap").value }); addon(); }
+async function saveA() { if (!$("an").value.trim() || !numVal($("ap").value)) return; await db.from("addons").insert({ name: $("an").value.trim(), price: numVal($("ap").value) }); addon(); }
 async function promo() {
   const { data: l } = await db.from("promos").select().order("code");
   $("app").innerHTML = `<h1>Promo</h1><div class="box"><label for="kc">Kode</label><input id="kc" placeholder="HEMAT10"><div class="two"><div><label for="kk">Jenis</label><select id="kk"><option value="percent">Persen (%)</option><option value="amount">Nominal (Rp)</option></select></div><div><label for="kv">Nilai</label><input id="kv" type="number"></div></div>
-  <div class="two"><div><label for="km">Min. belanja (Rp)</label><input id="km" type="number" value="0"></div><div><label for="kq">Kuota (kosong = bebas)</label><input id="kq" type="number"></div></div>
+  <div class="two"><div><label for="km">Min. belanja</label><div class="rpwrap"><span>Rp</span><input id="km" type="text" inputmode="numeric" value="0" oninput="rpIn(this)"></div></div><div><label for="kq">Kuota (kosong = bebas)</label><input id="kq" type="number"></div></div>
   <div class="two"><div><label for="ks">Mulai</label><input id="ks" type="date"></div><div><label for="ke">Berakhir</label><input id="ke" type="date"></div></div><p class="mut" id="pm"></p><button class="btn" onclick="saveK()">Tambah promo</button></div>` +
     (l || []).map((k) => `<div class="box sum"><span><b>${esc(k.code)}</b> ${k.active ? "" : "(nonaktif)"}<br><span class="mut">${k.kind == "percent" ? k.value + "%" : rp(k.value)} · min ${rp(k.min_order)} · dipakai ${k.used}${k.quota != null ? "/" + k.quota : ""}${k.ends_on ? " · s.d. " + esc(k.ends_on) : ""}</span></span><span><button class="btn alt sm" onclick="tog('promos','${k.id}',${!k.active},promo)">${k.active ? "Nonaktifkan" : "Aktifkan"}</button> <button class="btn alt sm" onclick="rm('promos','${k.id}',promo)">Hapus</button></span></div>`).join("");
 }
 async function saveK() {
   const v = (i) => $(i).value.trim(); if (!v("kc") || !+v("kv")) return $("pm").textContent = "Kode dan nilai wajib diisi.";
-  const { error } = await db.from("promos").insert({ code: v("kc").toUpperCase(), kind: v("kk"), value: +v("kv"), min_order: +v("km") || 0, quota: v("kq") ? +v("kq") : null, starts_on: v("ks") || null, ends_on: v("ke") || null });
+  const { error } = await db.from("promos").insert({ code: v("kc").toUpperCase(), kind: v("kk"), value: +v("kv"), min_order: numVal(v("km")), quota: v("kq") ? +v("kq") : null, starts_on: v("ks") || null, ends_on: v("ke") || null });
   error ? $("pm").textContent = "Gagal (kode mungkin sudah ada)." : promo();
 }
 async function pengaturan() {
