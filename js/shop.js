@@ -157,7 +157,7 @@ function done() {
   <div class="note" style="margin:14px 0 4px">Simpan atau hafalkan nomor pesanan <b>${esc(last.no)}</b> ya, supaya gampang kalau mau cek di menu <a href="#pesanan" style="color:var(--pri);font-weight:600">Status Pesanan</a>. Kalau lupa atau butuh bantuan, bisa langsung tanya admin via WhatsApp.</div>
   <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${settings.whatsapp}?text=${t}">Kirim bukti transfer via WhatsApp</a></div>`;
 }
-function pesananView() { return '<h1>Lihat Status Pesanan</h1><div class="box"><label for="cn">Nomor pesanan</label><input id="cn" placeholder="BQ-26/12-1001"><label for="ch">Nomor HP saat memesan</label><input id="ch" type="tel" inputmode="numeric" placeholder="081234567890" oninput="this.value=this.value.replace(/\\D/g,\'\')"><button class="btn" onclick="cek()">Lihat Status</button></div><div id="hs" style="margin-top:14px"></div>'; }
+function pesananView() { return '<h1>Lihat Status Pesanan</h1><div class="box"><label for="cn">Nomor pesanan</label><input id="cn" placeholder="BQ-2612-1001"><label for="ch">Nomor HP saat memesan</label><input id="ch" type="tel" inputmode="numeric" placeholder="081234567890" oninput="this.value=this.value.replace(/\\D/g,\'\')"><button class="btn" onclick="cek()">Lihat Status</button></div><div id="hs" style="margin-top:14px"></div>'; }
 async function cek() {
   const { data } = await db.rpc("track_order", { p_no: $("cn").value, p_phone: $("ch").value });
   if (!data) {
