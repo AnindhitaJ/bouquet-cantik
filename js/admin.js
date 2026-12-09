@@ -5,7 +5,7 @@ const rpIn = (el) => { const n = el.value.replace(/\D/g, ""); el.value = n ? (+n
 async function init() {
   const { data } = await db.auth.getSession(); const ok = !!data.session; $("nav").hidden = !ok;
   document.body.classList.toggle("loggedout", !ok);
-  if (!ok) { $("app").innerHTML = `<div class="login"><div class="box"><div class="brand2">BOUQUET CANTIK<small>Admin</small></div><label for="em">Email</label><input id="em" type="email" autocomplete="username"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><div class="err" id="err"></div><button class="btn blk" onclick="login()">Masuk</button></div></div>`; return; }
+  if (!ok) { $("app").innerHTML = `<div class="login"><div class="box"><div class="brand2">BOUQUET CANTIK<small>Admin</small></div><p class="mut" style="font-size:13px;margin:0 0 14px">Masuk untuk mengelola produk &amp; pesanan.</p><label for="em" style="margin-top:0">Email</label><input id="em" type="email" autocomplete="username"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><div class="err" id="err"></div><button class="btn blk" onclick="login()">Masuk</button></div></div>`; return; }
   tab("produk");
 }
 async function login() { const { error } = await db.auth.signInWithPassword({ email: $("em").value, password: $("pw").value }); error ? $("err").textContent = "Email atau password salah." : init(); }
@@ -41,7 +41,7 @@ async function produk() {
 }
 function edit(id) { const p = prodList.find((x) => x.id == id); if (!p) return; f = { ...p }; produk(); scrollTo(0, 0); }
 function keep() { f = { ...f, name: $("pn").value, category: $("pc").value, price: numVal($("pp").value), compare_price: numVal($("pcmp").value) || null, description: $("pd").value, active: $("pa").checked, aids: [...document.querySelectorAll(".pad:checked")].map((x) => x.value) }; }
-async function delP(id) { if (confirm("Hapus produk?")) { await db.from("products").delete().eq("id", id); produk(); } }
+async function delP(id) { if (await ask("Hapus produk ini permanen?")) { await db.from("products").delete().eq("id", id); toast("Produk dihapus."); produk(); } }
 async function toWebp(file, max = 1000) {
   const bm = await createImageBitmap(file), r = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
   c.width = bm.width * r; c.height = bm.height * r; c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
@@ -71,7 +71,7 @@ async function saveP() {
   if (error) { $("spb").disabled = false; return $("msg").textContent = "Gagal menyimpan."; }
   await db.from("product_addons").delete().eq("product_id", sv.id);
   if ((f.aids || []).length) await db.from("product_addons").insert(f.aids.map((a) => ({ product_id: sv.id, addon_id: a })));
-  f = { active: true }; produk();
+  f = { active: true }; toast("Produk tersimpan."); produk();
 }
 let ordAll = [], sf = "Semua", oq = ""; const STC = { "Menunggu pembayaran": 0, Diproses: 1, Dikirim: 2, Selesai: 3, Batal: 4 };
 const setSf = (v) => { sf = v; drawOrd(); };
@@ -104,35 +104,37 @@ function drawOrd() {
 }
 async function delO(id) {
   const x = ordAll.find((o) => o.id == id); if (!x) return;
-  if (!confirm(`Hapus pesanan ${x.no} a.n. ${x.name} (${rp(x.total)})?\n\nPesanan disembunyikan dari daftar admin dan laporan, namun pembelinya masih bisa melihat keterangan bahwa pesanan telah dihapus.`)) return;
+  if (!await ask(`Hapus pesanan ${x.no} a.n. ${x.name} (${rp(x.total)})?\n\nPesanan disembunyikan dari daftar admin dan laporan, namun pembelinya masih bisa melihat keterangan bahwa pesanan telah dihapus.`)) return;
   const y = scrollY, { data, error } = await db.from("orders").update({ deleted_at: new Date().toISOString() }).eq("id", id).select();
-  if (error || !data?.length) return alert("Gagal menghapus pesanan.");
-  await pesanan(); scrollTo(0, y);
+  if (error || !data?.length) return toast("Gagal menghapus pesanan.");
+  toast(`Pesanan ${x.no} dihapus.`); await pesanan(); scrollTo(0, y);
 }
 async function setSt(id, s) { const y = scrollY; await db.from("orders").update({ status: s }).eq("id", id); await pesanan(); scrollTo(0, y); }
 
 const tog = async (t, id, v, fn) => { await db.from(t).update({ active: v }).eq("id", id); fn(); };
-const rm = async (t, id, fn) => { if (confirm("Hapus?")) { await db.from(t).delete().eq("id", id); fn(); } };
+const rm = async (t, id, fn) => { if (await ask("Hapus item ini?")) { await db.from(t).delete().eq("id", id); toast("Dihapus."); fn(); } };
 let adList = [], adEdit = null;
 async function addon() {
   const { data: l } = await db.from("addons").select().order("name"); adList = l || [];
-  $("app").innerHTML = `<h1>Add-on</h1><div class="box"><div class="two"><div><label for="an" style="margin-top:0">Nama</label><input id="an" placeholder="Cokelat" value="${esc(adEdit?.name || "")}"></div><div><label for="ap" style="margin-top:0">Harga</label><div class="rpwrap"><span>Rp</span><input id="ap" type="text" inputmode="numeric" placeholder="25.000" value="${adEdit ? fmtN(adEdit.price) : ""}" oninput="rpIn(this)"></div></div></div><div class="factions"><button class="btn" onclick="saveA()">${adEdit ? "Simpan perubahan" : "Tambah add-on"}</button>${adEdit ? `<button type="button" class="btn alt" onclick="adEdit=null;addon()">Batal</button>` : ""}</div><p class="mut" style="margin:10px 0 0">Atur add-on mana yang tersedia di tiap produk lewat menu Produk.</p></div>` +
-    adList.map((a) => `<div class="box sum"><span><b>${esc(a.name)}</b> ${a.active ? "" : "(nonaktif)"}<br><span class="price">${rp(a.price)}</span></span><span><button class="btn alt sm" onclick="editA('${a.id}')">Ubah</button> <button class="btn alt sm" onclick="tog('addons','${a.id}',${!a.active},addon)">${a.active ? "Nonaktifkan" : "Aktifkan"}</button> <button class="btn alt sm" onclick="rm('addons','${a.id}',addon)">Hapus</button></span></div>`).join("");
+  $("app").innerHTML = `<h1>Add-on</h1><div class="box"><div class="two"><div><label for="an" style="margin-top:0">Nama</label><input id="an" placeholder="Cokelat" value="${esc(adEdit?.name || "")}"></div><div><label for="ap" style="margin-top:0">Harga</label><div class="rpwrap"><span>Rp</span><input id="ap" type="text" inputmode="numeric" placeholder="25.000" value="${adEdit ? fmtN(adEdit.price) : ""}" oninput="rpIn(this)"></div></div></div><div class="factions"><button class="btn" onclick="saveA()">${adEdit ? "Simpan perubahan" : "Tambah add-on"}</button>${adEdit ? `<button type="button" class="btn alt" onclick="adEdit=null;addon()">Batal</button>` : ""}</div><p class="mut" style="margin:10px 0 0;font-size:13px">Atur add-on mana yang tersedia di tiap produk lewat menu Produk.</p></div>
+    <div class="sech2"><span>Daftar Add-on (${adList.length})</span></div>
+    ${adList.length ? `<div class="box alist">${adList.map((a) => `<div class="arow${a.active ? "" : " off"}"><span class="aname">${esc(a.name)} ${a.active ? "" : '<span class="st st4">Nonaktif</span>'}<br><span class="price" style="font-size:13px">${rp(a.price)}</span></span><div class="pa"><button class="btn alt sm" onclick="editA('${a.id}')">Ubah</button><button class="btn alt sm" onclick="tog('addons','${a.id}',${!a.active},addon)">${a.active ? "Nonaktifkan" : "Aktifkan"}</button><button class="btn alt sm" onclick="rm('addons','${a.id}',addon)">Hapus</button></div></div>`).join("")}</div>` : '<p class="mut">Belum ada add-on.</p>'}`;
 }
 function editA(id) { adEdit = adList.find((x) => x.id == id) || null; addon(); scrollTo(0, 0); }
 async function saveA() {
-  const name = $("an").value.trim(), price = numVal($("ap").value); if (!name || !price) return;
+  const name = $("an").value.trim(), price = numVal($("ap").value); if (!name || !price) return toast("Nama dan harga wajib diisi.");
   if (adEdit) { await db.from("addons").update({ name, price }).eq("id", adEdit.id); adEdit = null; }
   else await db.from("addons").insert({ name, price });
-  addon();
+  toast("Add-on tersimpan."); addon();
 }
 let prList = [], prEdit = null;
 async function promo() {
   const { data: l } = await db.from("promos").select().order("code"); prList = l || [];
   $("app").innerHTML = `<h1>Promo</h1><div class="box"><label for="kc" style="margin-top:0">Kode</label><input id="kc" placeholder="HEMAT10" value="${esc(prEdit?.code || "")}"><div class="two"><div><label for="kk">Jenis</label><select id="kk"><option value="percent"${prEdit?.kind == "percent" ? " selected" : ""}>Persen (%)</option><option value="amount"${prEdit?.kind == "amount" ? " selected" : ""}>Nominal (Rp)</option></select></div><div><label for="kv">Nilai</label><input id="kv" type="number" value="${prEdit?.value || ""}"></div></div>
   <div class="two"><div><label for="km">Min. belanja</label><div class="rpwrap"><span>Rp</span><input id="km" type="text" inputmode="numeric" value="${prEdit ? fmtN(prEdit.min_order) : "0"}" oninput="rpIn(this)"></div></div><div><label for="kq">Kuota (kosong = bebas)</label><input id="kq" type="number" value="${prEdit?.quota ?? ""}"></div></div>
-  <div class="two"><div><label for="ks">Mulai</label><input id="ks" type="date" value="${esc(prEdit?.starts_on || "")}"></div><div><label for="ke">Berakhir</label><input id="ke" type="date" value="${esc(prEdit?.ends_on || "")}"></div></div><p class="mut" id="pm"></p><div class="factions"><button class="btn" onclick="saveK()">${prEdit ? "Simpan perubahan" : "Tambah promo"}</button>${prEdit ? `<button type="button" class="btn alt" onclick="prEdit=null;promo()">Batal</button>` : ""}</div></div>` +
-    prList.map((k) => `<div class="box sum"><span><b>${esc(k.code)}</b> ${k.active ? "" : "(nonaktif)"}<br><span class="mut">${k.kind == "percent" ? k.value + "%" : rp(k.value)} · min ${rp(k.min_order)} · dipakai ${k.used}${k.quota != null ? "/" + k.quota : ""}${k.ends_on ? " · s.d. " + esc(k.ends_on) : ""}</span></span><span><button class="btn alt sm" onclick="editK('${k.id}')">Ubah</button> <button class="btn alt sm" onclick="tog('promos','${k.id}',${!k.active},promo)">${k.active ? "Nonaktifkan" : "Aktifkan"}</button> <button class="btn alt sm" onclick="rm('promos','${k.id}',promo)">Hapus</button></span></div>`).join("");
+  <div class="two"><div><label for="ks">Mulai</label><input id="ks" type="date" value="${esc(prEdit?.starts_on || "")}"></div><div><label for="ke">Berakhir</label><input id="ke" type="date" value="${esc(prEdit?.ends_on || "")}"></div></div><p class="mut" id="pm"></p><div class="factions"><button class="btn" onclick="saveK()">${prEdit ? "Simpan perubahan" : "Tambah promo"}</button>${prEdit ? `<button type="button" class="btn alt" onclick="prEdit=null;promo()">Batal</button>` : ""}</div></div>
+    <div class="sech2"><span>Daftar Promo (${prList.length})</span></div>
+    ${prList.length ? `<div class="box alist">${prList.map((k) => `<div class="arow${k.active ? "" : " off"}"><span class="aname">${esc(k.code)} ${k.active ? "" : '<span class="st st4">Nonaktif</span>'}<br><span class="mut" style="font-weight:400;font-size:13px">${k.kind == "percent" ? k.value + "%" : rp(k.value)} · min ${rp(k.min_order)} · dipakai ${k.used}${k.quota != null ? "/" + k.quota : ""}${k.ends_on ? " · s.d. " + esc(k.ends_on) : ""}</span></span><div class="pa"><button class="btn alt sm" onclick="editK('${k.id}')">Ubah</button><button class="btn alt sm" onclick="tog('promos','${k.id}',${!k.active},promo)">${k.active ? "Nonaktifkan" : "Aktifkan"}</button><button class="btn alt sm" onclick="rm('promos','${k.id}',promo)">Hapus</button></div></div>`).join("")}</div>` : '<p class="mut">Belum ada promo.</p>'}`;
 }
 function editK(id) { prEdit = prList.find((x) => x.id == id) || null; promo(); scrollTo(0, 0); }
 async function saveK() {
@@ -140,7 +142,7 @@ async function saveK() {
   const row = { code: v("kc").toUpperCase(), kind: v("kk"), value: +v("kv"), min_order: numVal(v("km")), quota: v("kq") ? +v("kq") : null, starts_on: v("ks") || null, ends_on: v("ke") || null };
   const { error } = prEdit ? await db.from("promos").update(row).eq("id", prEdit.id) : await db.from("promos").insert(row);
   if (error) return $("pm").textContent = "Gagal (kode mungkin sudah ada).";
-  prEdit = null; promo();
+  prEdit = null; toast("Promo tersimpan."); promo();
 }
 async function pengaturan() {
   const [{ data: s }, { data: a }] = await Promise.all([db.from("settings").select().single(), db.from("areas").select().order("name")]);
@@ -151,8 +153,8 @@ async function pengaturan() {
     <div class="box alist">${(a || []).map((r) => `<div class="arow${r.active ? "" : " off"}"><span class="aname">${esc(r.name)}${r.active ? "" : ' <span class="st st4">Nonaktif</span>'}</span><div class="rpwrap"><span>Rp</span><input type="text" inputmode="numeric" value="${fmtN(r.fee)}" oninput="rpIn(this)" onchange="saveFee(this)" data-n="${esc(r.name)}"></div><button class="btn alt sm" onclick="togArea(this.dataset.n,${!r.active})" data-n="${esc(r.name)}">${r.active ? "Nonaktifkan" : "Aktifkan"}</button></div>`).join("")}</div>
     <div class="box"><div class="two"><div><label for="nan" style="margin-top:0">Area baru</label><input id="nan" placeholder="Mis. Bekasi"></div><div><label for="naf" style="margin-top:0">Ongkir</label><div class="rpwrap"><span>Rp</span><input id="naf" type="text" inputmode="numeric" placeholder="20.000" oninput="rpIn(this)"></div></div></div><div class="factions"><button class="btn" onclick="addArea()">Tambah area</button></div></div>`;
 }
-async function saveFee(el) { const { error } = await db.from("areas").update({ fee: numVal(el.value) }).eq("name", el.dataset.n); if ($("am")) $("am").textContent = error ? "Gagal menyimpan ongkir." : `Ongkir ${el.dataset.n} tersimpan.`; }
-async function saveS() { const { error } = await db.from("settings").update({ store_name: $("sn").value, whatsapp: $("sw").value.replace(/\D/g, ""), bank_info: $("sb").value }).eq("id", 1); $("sm").textContent = error ? "Gagal menyimpan." : "Tersimpan."; }
+async function saveFee(el) { const { error } = await db.from("areas").update({ fee: numVal(el.value) }).eq("name", el.dataset.n); toast(error ? "Gagal menyimpan ongkir." : `Ongkir ${el.dataset.n} tersimpan.`); }
+async function saveS() { const { error } = await db.from("settings").update({ store_name: $("sn").value, whatsapp: $("sw").value.replace(/\D/g, ""), bank_info: $("sb").value }).eq("id", 1); toast(error ? "Gagal menyimpan." : "Pengaturan tersimpan."); }
 async function togArea(n, v) { await db.from("areas").update({ active: v }).eq("name", n); pengaturan(); }
 async function addArea() { if (!$("nan").value.trim()) return; await db.from("areas").insert({ name: $("nan").value.trim(), fee: numVal($("naf").value) }); pengaturan(); }
 let rg = 7, allO = [];
@@ -162,10 +164,11 @@ async function laporan() {
   const from = rg ? Date.now() - rg * 864e5 : 0, l = allO.filter((x) => ["Diproses", "Dikirim", "Selesai"].includes(x.status) && new Date(x.created_at) >= from), tot = l.reduce((s, x) => s + x.total, 0), by = {}, top = {};
   l.forEach((x) => { const d = wibDate(x.created_at); by[d] = (by[d] || 0) + x.total; (x.order_items || []).forEach((i) => { top[i.product_name] ||= { q: 0, r: 0 }; top[i.product_name].q += i.qty; top[i.product_name].r += i.unit_price * i.qty; }); });
   const days = [...Array(7)].map((_, i) => new Date(Date.now() + 7 * 36e5 - (6 - i) * 864e5).toISOString().slice(0, 10)), mx = Math.max(1, ...days.map((d) => by[d] || 0)), tp = Object.keys(top).sort((a, b) => top[b].q - top[a].q).slice(0, 5);
-  $("app").innerHTML = `<div class="sum"><h1>Laporan</h1><select style="width:auto" onchange="rg=+this.value;laporan()"><option value="7" ${rg == 7 ? "selected" : ""}>7 hari</option><option value="30" ${rg == 30 ? "selected" : ""}>30 hari</option><option value="0" ${!rg ? "selected" : ""}>Semua</option></select></div>
-  <div class="two"><div class="box"><span class="mut">Omzet</span><br><b>${rp(tot)}</b></div><div class="box"><span class="mut">Pesanan</span><br><b>${l.length}</b></div></div>
-  <div class="box"><b>Omzet 7 hari terakhir</b><div style="display:flex;align-items:flex-end;gap:6px;height:130px;margin-top:8px">${days.map((d) => `<div style="flex:1;text-align:center;font-size:11px" title="${rp(by[d] || 0)}"><div style="background:var(--pri);border-radius:6px 6px 0 0;height:${Math.round((by[d] || 0) / mx * 100)}px;min-height:2px"></div>${d.slice(8)}</div>`).join("")}</div></div>
-  <div class="box"><b>Buket terlaris</b>${tp.map((n) => `<div class="sum"><span>${esc(n)}</span><span>${top[n].q} pcs · ${rp(top[n].r)}</span></div>`).join("") || '<p class="mut">Belum ada data.</p>'}</div><p class="mut">Omzet dihitung dari pesanan berstatus Diproses, Dikirim, atau Selesai.</p><button class="btn" onclick="csv()">Unduh CSV</button>`;
+  $("app").innerHTML = `<div class="sum" style="margin-bottom:14px"><h1 style="margin:0">Laporan</h1><select style="width:auto" onchange="rg=+this.value;laporan()"><option value="7" ${rg == 7 ? "selected" : ""}>7 hari</option><option value="30" ${rg == 30 ? "selected" : ""}>30 hari</option><option value="0" ${!rg ? "selected" : ""}>Semua</option></select></div>
+  <div class="kpis"><div class="box kpi"><span class="mut" style="font-size:13px">Total Omzet</span><b>${rp(tot)}</b></div><div class="box kpi"><span class="mut" style="font-size:13px">Total Pesanan</span><b>${l.length}</b></div></div>
+  <div class="box"><b>Omzet 7 hari terakhir</b><div class="chart">${days.map((d) => `<div class="cbar" title="${d}: ${rp(by[d] || 0)}"><div style="height:${Math.round((by[d] || 0) / mx * 105)}px"></div><span>${d.slice(8)}</span></div>`).join("")}</div></div>
+  <div class="sech2"><span>Buket Terlaris</span></div>
+  <div class="box alist">${tp.map((n, i) => `<div class="arow"><span class="aname">${i + 1}. ${esc(n)}</span><span class="mut" style="font-size:13px">${top[n].q} pcs</span><b class="price">${rp(top[n].r)}</b></div>`).join("") || '<div class="arow"><span class="mut">Belum ada data.</span></div>'}</div><p class="mut" style="font-size:13px">Omzet dihitung dari pesanan berstatus Diproses, Dikirim, atau Selesai.</p><button class="btn" onclick="csv()">Unduh CSV</button>`;
 }
 function csv() {
   const q = (x) => '"' + String(x ?? "").replace(/"/g, '""') + '"', from = rg ? Date.now() - rg * 864e5 : 0;
@@ -210,7 +213,7 @@ async function saveB() {
   $("sbb").disabled = true;
   const { error } = await db.from("banners").insert({ image_url: bf.image_url, title: bf.title || null, subtitle: bf.subtitle || null, product_id: bf.product_id || null, sort_order: bnl.length });
   if (error) { $("sbb").disabled = false; return $("bm").textContent = "Gagal menyimpan banner."; }
-  bf = { src: bf.src }; banner();
+  bf = { src: bf.src }; toast("Banner tersimpan."); banner();
 }
 async function moveB(i, d) { const a = [...bnl], j = i + d; [a[i], a[j]] = [a[j], a[i]]; await Promise.all(a.map((b, k) => db.from("banners").update({ sort_order: k }).eq("id", b.id))); banner(); }
 init();

@@ -69,3 +69,7 @@ body.loggedout .side,body.loggedout header.mtop{display:none}body.loggedout main
 .arow .aname{flex:1;min-width:0;font-weight:600}.arow.off .aname{color:var(--mut)}
 .arow .rpwrap{width:136px;flex:none}.arow .rpwrap input{padding:7px 10px 7px 0;font-size:14px;text-align:right}
 @media(prefers-color-scheme:dark){.saved{color:#8fe0b0}}
+.login .box{box-shadow:0 16px 40px rgba(0,0,0,.07);padding:26px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.kpi{margin:0}.kpi b{display:block;font:800 24px/1.2 var(--head);margin-top:4px;color:var(--pri)}
+.chart{display:flex;align-items:flex-end;gap:8px;height:140px;margin-top:12px}.cbar{flex:1;text-align:center;font-size:11px;color:var(--mut)}.cbar div{background:var(--pri);border-radius:6px 6px 0 0;min-height:3px;transition:opacity .15s}.cbar:hover div{opacity:.8}.cbar span{display:block;margin-top:5px}
+.arow{flex-wrap:wrap}.arow .pa{flex-wrap:wrap}
