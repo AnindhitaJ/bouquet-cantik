@@ -143,6 +143,11 @@ function done() {
 function pesananView() { return '<h1>Lihat Status Pesanan</h1><div class="box"><label for="cn">Nomor pesanan</label><input id="cn" placeholder="BCV-1001"><label for="ch">Nomor HP saat memesan</label><input id="ch" type="tel"><button class="btn" onclick="cek()">Lihat Status</button></div><div id="hs" style="margin-top:14px"></div>'; }
 async function cek() {
   const { data } = await db.rpc("track_order", { p_no: $("cn").value, p_phone: $("ch").value });
-  $("hs").innerHTML = data ? `<div class="box"><b>${esc(data.status)}</b><p>${esc(data.no)} · kirim ${esc(data.deliver_on)}, ${esc(data.slot)} ke ${esc(data.area)}</p>${data.items.map((i) => `<div>${i.q}× ${esc(i.n)}</div>`).join("")}<div class="sum"><b>Total</b><b>${rp(data.total)}</b></div></div>` : '<div class="err">Pesanan tidak ditemukan. Periksa nomor pesanan dan nomor HP.</div>';
+  if (!data) {
+    $("hs").innerHTML = `<div class="err">Pesanan tidak ditemukan atau sudah tidak berlaku. Periksa kembali nomor pesanan dan nomor HP Anda.</div>${settings.whatsapp ? `<p class="mut" style="font-size:13px;margin-top:8px">Butuh bantuan? <a href="https://wa.me/${settings.whatsapp}" target="_blank" rel="noopener">Hubungi via WhatsApp</a></p>` : ""}`;
+    return;
+  }
+  const batal = data.status == "Batal";
+  $("hs").innerHTML = `<div class="box"><span class="pill"${batal ? ' style="background:#fde8e6;color:#9f1c12"' : ""}>${batal ? "Pesanan Dibatalkan" : esc(data.status)}</span><p style="margin:10px 0 6px"><b>${esc(data.no)}</b> · kirim ${esc(data.deliver_on)}, ${esc(data.slot)} ke ${esc(data.area)}</p>${data.items.map((i) => `<div>${i.q}× ${esc(i.n)}</div>`).join("")}<div class="sum tot"><b>Total</b><b>${rp(data.total)}</b></div>${batal ? `<p class="mut" style="font-size:13px;margin:10px 0 0">Pesanan ini telah dibatalkan dan tidak diproses lebih lanjut.${settings.whatsapp ? ` <a href="https://wa.me/${settings.whatsapp}" target="_blank" rel="noopener">Hubungi via WhatsApp</a> jika ada pertanyaan.` : ""}</p>` : ""}</div>`;
 }
 addEventListener("hashchange", route); boot();
