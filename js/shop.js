@@ -124,7 +124,7 @@ function cartView() {
 }
 const wibNow = () => new Date(Date.now() + 7 * 36e5), wibHour = () => wibNow().getUTCHours();
 const mark = () => document.querySelectorAll(".dc").forEach((b) => b.classList.toggle("on", b.dataset.d == $("tg").value));
-const pickD = (v) => { $("tg").value = v; mark(); };
+const pickD = (v) => { $("tg").value = v; mark(); clrF("tg"); };
 const pickT = (b) => { $("jm").value = b.dataset.t; document.querySelectorAll(".tc").forEach((x) => x.classList.toggle("on", x === b)); };
 function checkout() {
   if (!cart.length) return cartView();
@@ -132,9 +132,9 @@ function checkout() {
   const days = [...Array(7)].map((_, i) => { const d = wibDay(i), v = d.toISOString().slice(0, 10); return `<button type="button" class="dc${v == minD ? " on" : ""}" data-d="${v}"${i == 0 && cut ? " disabled" : ""} onclick="pickD('${v}')"><b>${i == 0 ? "Hari ini" : i == 1 ? "Besok" : d.toLocaleDateString("id-ID", { weekday: "short", timeZone: "UTC" })}</b><span>${d.toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "UTC" })}</span></button>`; }).join("");
   const slots = [["Pagi", "09.00–12.00"], ["Siang", "12.00–15.00"], ["Sore", "15.00–18.00"]].map(([n, t], i) => `<button type="button" class="tc${i ? "" : " on"}" data-t="${t}" onclick="pickT(this)"><b>${n}</b><span>${t}</span></button>`).join("");
   return `<a class="back" href="#keranjang">‹ Kembali ke keranjang</a><h1>Detail Pemesanan</h1><div class="two-col"><div>
-  <div class="box"><h3 class="step">Penerima</h3><label for="nm">Nama</label><input id="nm" autocomplete="name"><label for="hp">Nomor HP (WhatsApp)</label><input id="hp" type="tel" inputmode="numeric" placeholder="081234567890" autocomplete="tel" oninput="this.value=this.value.replace(/\D/g,'')"></div>
-  <div class="box"><h3 class="step">Alamat</h3><label for="ar">Area pengiriman</label><select id="ar" onchange="selArea=this.value;upd()">${selArea ? "" : '<option value="">Pilih area pengiriman</option>'}${areas.map((a) => `<option${a.name == selArea ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select><label for="al">Alamat lengkap</label><textarea id="al" rows="3"></textarea></div>
-  <div class="box"><h3 class="step">Jadwal kirim</h3><div class="dcs">${days}</div><p class="mut" style="font-size:13px;margin:8px 0 0">Pesanan untuk hari ini diterima sebelum pukul ${String(CFG.CUTOFF_HOUR ?? 15).padStart(2, "0")}.00.</p><label for="tg">Atau pilih tanggal lain</label><input id="tg" type="date" min="${minD}" value="${minD}" onchange="mark()"><label>Jam kirim</label><div class="tcs">${slots}</div><input id="jm" type="hidden" value="09.00–12.00"></div></div>
+  <div class="box"><h3 class="step">Penerima</h3><label for="nm">Nama</label><input id="nm" autocomplete="name" oninput="clrF('nm')"><div class="ferr" id="e_nm"></div><label for="hp">Nomor HP (WhatsApp)</label><input id="hp" type="tel" inputmode="numeric" placeholder="081234567890" autocomplete="tel" oninput="this.value=this.value.replace(/\D/g,'');clrF('hp')"><div class="ferr" id="e_hp"></div></div>
+  <div class="box"><h3 class="step">Alamat</h3><label for="ar">Area pengiriman</label><select id="ar" onchange="selArea=this.value;clrF('ar');upd()">${selArea ? "" : '<option value="">Pilih area pengiriman</option>'}${areas.map((a) => `<option${a.name == selArea ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select><div class="ferr" id="e_ar"></div><label for="al">Alamat lengkap</label><textarea id="al" rows="3" placeholder="Nama jalan, nomor rumah, RT/RW, atau patokan" oninput="clrF('al')"></textarea><div class="ferr" id="e_al"></div></div>
+  <div class="box"><h3 class="step">Jadwal kirim</h3><div class="dcs">${days}</div><p class="mut" style="font-size:13px;margin:8px 0 0">Pesanan untuk hari ini diterima sebelum pukul ${String(CFG.CUTOFF_HOUR ?? 15).padStart(2, "0")}.00.</p><label for="tg">Atau pilih tanggal lain</label><input id="tg" type="date" min="${minD}" value="${minD}" onchange="mark();clrF('tg')"><div class="ferr" id="e_tg"></div><label>Jam kirim</label><div class="tcs">${slots}</div><input id="jm" type="hidden" value="09.00–12.00"></div></div>
   <aside class="sumbox"><h3 class="step">Ringkasan</h3>${cart.map((i) => `<div class="sum"><span>${i.qty}× ${esc(i.name)}</span><span>${rp(i.unit * i.qty)}</span></div>`).join("")}<div class="sum"><span>Subtotal</span><span id="sb"></span></div><div class="sum" id="dsc" hidden><span>Diskon promo</span><span id="dscv"></span></div><div class="sum"><span>Ongkir</span><span id="ok"></span></div><div class="sum tot"><span>Total</span><b id="tt"></b></div>
   <p class="mut" style="font-size:13px">Pembayaran lewat transfer ke ${esc(settings.bank_info || "rekening toko")}.</p><div class="err" id="err" role="alert"></div><button class="btn blk" id="go" onclick="submit()">Buat Pesanan</button></aside></div>`;
 }
@@ -143,8 +143,25 @@ function upd() {
   if ($("dsc")) { $("dsc").hidden = !d; $("dscv").textContent = "−" + rp(d); }
   $("sb").textContent = rp(s); $("ok").textContent = rp(f); $("tt").textContent = rp(Math.max(0, s - d) + f);
 }
+const clrF = (i) => { $(i)?.classList.remove("bad-in"); if ($("e_" + i)) $("e_" + i).textContent = ""; };
 async function submit() {
-  const v = (i) => $(i).value.trim(); $("err").textContent = ""; if (!/^\d{9,15}$/.test(v("hp"))) { $("err").textContent = "Nomor HP harus berupa angka (9–15 digit)."; $("hp").focus(); return; } if (!v("ar")) { $("err").textContent = "Silakan pilih area pengiriman terlebih dahulu."; return; } if (v("tg") && v("tg") == wibNow().toISOString().slice(0, 10) && wibHour() >= (CFG.CUTOFF_HOUR ?? 15)) { $("err").textContent = "Pesanan untuk hari ini sudah ditutup. Silakan pilih tanggal kirim besok atau setelahnya."; return; } $("go").disabled = true;
+  const v = (i) => $(i).value.trim(), errs = [];
+  ["nm", "hp", "ar", "al", "tg"].forEach(clrF); $("err").textContent = "";
+  const bad = (i, lbl, msg) => { $(i).classList.add("bad-in"); $("e_" + i).textContent = msg; errs.push({ i, lbl }); };
+  if (!v("nm")) bad("nm", "Nama", "Nama penerima wajib diisi.");
+  if (!v("hp")) bad("hp", "Nomor HP", "Nomor HP (WhatsApp) wajib diisi.");
+  else if (!/^\d{9,15}$/.test(v("hp"))) bad("hp", "Nomor HP", "Nomor HP harus berupa 9–15 digit angka (contoh: 081234567890).");
+  if (!v("ar")) bad("ar", "Area", "Silakan pilih area pengiriman.");
+  if (!v("al")) bad("al", "Alamat", "Alamat lengkap wajib diisi.");
+  else if (v("al").length < 8) bad("al", "Alamat", "Alamat terlalu singkat, lengkapi jalan/nomor rumah atau patokan.");
+  if (!v("tg")) bad("tg", "Tanggal kirim", "Silakan pilih tanggal kirim.");
+  else if (v("tg") == wibNow().toISOString().slice(0, 10) && wibHour() >= (CFG.CUTOFF_HOUR ?? 15)) bad("tg", "Tanggal kirim", "Pesanan untuk hari ini sudah ditutup. Pilih tanggal besok atau setelahnya.");
+  if (errs.length) {
+    $("err").textContent = "Periksa kembali: " + errs.map((e) => e.lbl).join(", ") + ".";
+    $(errs[0].i).focus(); $(errs[0].i).scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  $("go").disabled = true;
   const kartu = cart.filter((i) => i.to || i.from || i.msg).map((i) => `${i.name}: untuk ${i.to || "-"}, dari ${i.from || "-"}. ${i.msg || ""}`).join("\n");
   const { data, error } = await db.rpc("create_order", { p: { name: v("nm"), phone: v("hp"), area: v("ar"), address: v("al"), deliverOn: v("tg"), slot: v("jm"), card: kartu, promo, items: cart } });
   $("go").disabled = false; if (error) { $("err").textContent = error.message; return; }
