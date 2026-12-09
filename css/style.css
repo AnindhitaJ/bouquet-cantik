@@ -43,7 +43,7 @@ h1{font:800 26px/1.15 var(--head);margin:0 0 10px}h2{font:800 20px/1.2 var(--hea
 .det{display:grid;gap:26px}@media(min-width:800px){.det{grid-template-columns:1.1fr 1fr;gap:44px;align-items:start}}
 .gal img,.gal .ph{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:14px}
 .info h1{font-size:28px}.info .price{font-size:24px;margin-bottom:12px}
-.note{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--mut);margin-bottom:12px}.desc{color:var(--mut)}
+.note{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--mut);margin-bottom:12px}.desc{color:var(--mut);white-space:pre-line}
 .step{font:700 13px var(--body);text-transform:uppercase;letter-spacing:.08em;margin:22px 0 8px;border-top:1px solid var(--line);padding-top:16px}.step i{font-style:normal;color:var(--pri);margin-right:6px}.step small{font-weight:400;color:var(--mut);text-transform:none;letter-spacing:0}
 .box .step:first-child{border:0;margin-top:0;padding-top:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:99px;font:600 13px var(--body);cursor:pointer}.chip:hover{border-color:var(--pri)}
