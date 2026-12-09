@@ -10,15 +10,20 @@ async function init() {
 }
 async function login() { const { error } = await db.auth.signInWithPassword({ email: $("em").value, password: $("pw").value }); error ? $("err").textContent = "Email atau password salah." : init(); }
 const tab = (t) => { document.querySelectorAll("#nav a[data-t]").forEach((a) => a.classList.toggle("on", a.dataset.t == t)); return ({ produk, banner, pesanan, laporan, addon, promo, pengaturan })[t](); };
-let prodList = [];
+let prodList = [], fOpen = false;
 async function produk() {
   const { data: l } = await db.from("products").select().order("created_at", { ascending: false });
-  const { data: ad } = await db.from("addons").select().order("name");
   prodList = l || [];
+  if (!fOpen) {
+    $("app").innerHTML = `<div class="sum" style="margin-bottom:14px"><h1 style="margin:0">Produk (${prodList.length})</h1><button class="btn" style="margin:0" onclick="f={active:true};fOpen=true;produk()">+ Tambah produk</button></div>
+    ${prodList.length ? `<div class="box tbox"><table class="tbl"><thead><tr><th>Produk</th><th>Kategori</th><th>Harga</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead><tbody>${prodList.map((p) => `<tr><td><div class="pcell">${imgs(p)[0] ? `<img class="th3" src="${esc(imgs(p)[0])}" alt="">` : '<div class="th3">💐</div>'}<b>${esc(p.name)}</b></div></td><td>${esc(p.category || "—")}</td><td><span class="price">${rp(p.price)}</span>${p.compare_price > p.price ? ` <s class="was">${rp(p.compare_price)}</s>` : ""}</td><td><span class="st ${p.active ? "st3" : "st4"}">${p.active ? "Tampil" : "Disembunyikan"}</span></td><td><div class="pa" style="justify-content:flex-end"><button class="btn alt sm" onclick="edit('${p.id}')">Ubah</button><button class="btn alt sm" onclick="delP('${p.id}')">Hapus</button></div></td></tr>`).join("")}</tbody></table></div>` : '<div class="box"><p class="mut" style="margin:0">Belum ada produk. Klik <b>+ Tambah produk</b> untuk menambahkan buket pertama.</p></div>'}`;
+    return;
+  }
+  const { data: ad } = await db.from("addons").select().order("name");
   const cats = [...new Set(prodList.map((p) => p.category).filter(Boolean))];
   if (f.id && !f.aids) f.aids = ((await db.from("product_addons").select("addon_id").eq("product_id", f.id)).data || []).map((x) => x.addon_id);
   const ph = imgs(f);
-  $("app").innerHTML = `<h1>${f.id ? "Ubah Produk" : "Produk"}</h1><div class="box"><div class="pform"><div class="col">
+  $("app").innerHTML = `<a class="back" href="#" onclick="fOpen=false;f={active:true};produk();return false">‹ Kembali ke daftar produk</a><h1>${f.id ? "Ubah Produk" : "Tambah Produk"}</h1><div class="box"><div class="pform"><div class="col">
     <label for="pn">Nama buket</label><input id="pn" placeholder="Mis. Golden Sun Bouquet" value="${esc(f.name)}">
     <div class="two"><div><label for="pc">Kategori</label><input id="pc" list="catl" placeholder="Mis. Wisuda, Romantis" value="${esc(f.category)}"><datalist id="catl">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div><div><label for="pp">Harga jual</label><div class="rpwrap"><span>Rp</span><input id="pp" type="text" inputmode="numeric" placeholder="150.000" value="${f.price ? fmtN(f.price) : ""}" oninput="rpIn(this)"></div></div></div>
     <label for="pcmp">Harga coret / sebelum diskon (opsional)</label><div class="rpwrap"><span>Rp</span><input id="pcmp" type="text" inputmode="numeric" placeholder="Kosongkan jika tidak diskon" value="${f.compare_price ? fmtN(f.compare_price) : ""}" oninput="rpIn(this)"></div>
@@ -35,11 +40,9 @@ async function produk() {
     <label class="tgl"><span>Tampil di toko</span><input id="pa" type="checkbox" ${f.active ? "checked" : ""}></label>
   </div></div>
   <p class="mut" id="msg" style="margin:10px 0 0"></p>
-  <div class="factions"><button class="btn" id="spb" onclick="saveP()">${f.id ? "Simpan perubahan" : "Tambah produk"}</button>${f.id ? `<button type="button" class="btn alt" onclick="f={active:true};produk()">Batal</button>` : ""}</div></div>
-  <div class="sech2"><span>Daftar Produk (${prodList.length})</span></div>
-  ${prodList.map((p) => `<div class="box pl">${imgs(p)[0] ? `<img class="th2" src="${esc(imgs(p)[0])}" alt="">` : '<div class="th2">💐</div>'}<div class="pi"><b>${esc(p.name)}</b>${p.active ? "" : ' <span class="st st4">Disembunyikan</span>'}<div class="mut">${esc(p.category || "Tanpa kategori")}</div><div><span class="price">${rp(p.price)}</span>${p.compare_price > p.price ? ` <s class="was">${rp(p.compare_price)}</s>` : ""}</div></div><div class="pa"><button class="btn alt sm" onclick="edit('${p.id}')">Ubah</button><button class="btn alt sm" onclick="delP('${p.id}')">Hapus</button></div></div>`).join("") || '<p class="mut">Belum ada produk.</p>'}`;
+  <div class="factions"><button class="btn" id="spb" onclick="saveP()">${f.id ? "Simpan perubahan" : "Tambah produk"}</button><button type="button" class="btn alt" onclick="fOpen=false;f={active:true};produk()">Batal</button></div></div>`;
 }
-function edit(id) { const p = prodList.find((x) => x.id == id); if (!p) return; f = { ...p }; produk(); scrollTo(0, 0); }
+function edit(id) { const p = prodList.find((x) => x.id == id); if (!p) return; f = { ...p }; fOpen = true; produk(); scrollTo(0, 0); }
 function keep() { f = { ...f, name: $("pn").value, category: $("pc").value, price: numVal($("pp").value), compare_price: numVal($("pcmp").value) || null, description: $("pd").value, active: $("pa").checked, aids: [...document.querySelectorAll(".pad:checked")].map((x) => x.value) }; }
 async function delP(id) { if (await ask("Hapus produk ini permanen?")) { await db.from("products").delete().eq("id", id); toast("Produk dihapus."); produk(); } }
 async function toWebp(file, max = 1000) {
@@ -71,7 +74,7 @@ async function saveP() {
   if (error) { $("spb").disabled = false; return $("msg").textContent = "Gagal menyimpan."; }
   await db.from("product_addons").delete().eq("product_id", sv.id);
   if ((f.aids || []).length) await db.from("product_addons").insert(f.aids.map((a) => ({ product_id: sv.id, addon_id: a })));
-  f = { active: true }; toast("Produk tersimpan."); produk();
+  f = { active: true }; fOpen = false; toast("Produk tersimpan."); produk();
 }
 let ordAll = [], sf = "Semua", oq = ""; const STC = { "Menunggu pembayaran": 0, Diproses: 1, Dikirim: 2, Selesai: 3, Batal: 4 };
 const setSf = (v) => { sf = v; drawOrd(); };
