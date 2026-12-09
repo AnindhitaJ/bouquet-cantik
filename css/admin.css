@@ -24,7 +24,7 @@ body.loggedout .side,body.loggedout header.mtop{display:none}body.loggedout main
 .og{display:grid;gap:10px;margin:12px 0;font-size:14px}@media(min-width:700px){.og{grid-template-columns:1fr 1fr 1.6fr}}
 .lb{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:2px}
 .oi{border-top:1px dashed var(--line);padding-top:10px;font-size:14px}.ocard{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
-.of{margin-top:12px;flex-wrap:wrap}.sp{flex:1}.of select{width:auto;padding:7px 10px;font-size:14px}
+.of{margin-top:12px;flex-wrap:wrap}.sp{flex:1}.of select{width:auto;padding:6px 30px 6px 12px;font-size:13px;font-weight:600;border-radius:8px;background-position:right 9px center}
 
 #nav{overflow-x:auto;scrollbar-width:none}#nav a{flex:1 0 auto;min-width:64px}
 @media(min-width:900px){#nav{overflow:visible}#nav a{flex:none;min-width:0}}
