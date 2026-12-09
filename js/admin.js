@@ -1,4 +1,7 @@
 const ST = ["Menunggu pembayaran", "Diproses", "Dikirim", "Selesai", "Batal"]; let f = { active: true };
+const fmtN = (n) => (n || n === 0) && n !== "" ? (+n).toLocaleString("id-ID") : "";
+const numVal = (s) => +(String(s ?? "").replace(/\D/g, "")) || 0;
+const rpIn = (el) => { const n = el.value.replace(/\D/g, ""); el.value = n ? (+n).toLocaleString("id-ID") : ""; };
 async function init() {
   const { data } = await db.auth.getSession(); const ok = !!data.session; $("nav").hidden = !ok;
   document.body.classList.toggle("loggedout", !ok);
@@ -17,8 +20,8 @@ async function produk() {
   const ph = imgs(f);
   $("app").innerHTML = `<h1>${f.id ? "Ubah Produk" : "Produk"}</h1><div class="box"><div class="pform"><div class="col">
     <label for="pn">Nama buket</label><input id="pn" placeholder="Mis. Golden Sun Bouquet" value="${esc(f.name)}">
-    <div class="two"><div><label for="pc">Kategori</label><input id="pc" list="catl" placeholder="Mis. Wisuda, Romantis" value="${esc(f.category)}"><datalist id="catl">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div><div><label for="pp">Harga jual (Rp)</label><input id="pp" type="number" placeholder="150000" value="${f.price || ""}"></div></div>
-    <label for="pcmp">Harga coret / sebelum diskon (opsional)</label><input id="pcmp" type="number" placeholder="Kosongkan jika tidak diskon" value="${f.compare_price || ""}">
+    <div class="two"><div><label for="pc">Kategori</label><input id="pc" list="catl" placeholder="Mis. Wisuda, Romantis" value="${esc(f.category)}"><datalist id="catl">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div><div><label for="pp">Harga jual</label><div class="rpwrap"><span>Rp</span><input id="pp" type="text" inputmode="numeric" placeholder="150.000" value="${f.price ? fmtN(f.price) : ""}" oninput="rpIn(this)"></div></div></div>
+    <label for="pcmp">Harga coret / sebelum diskon (opsional)</label><div class="rpwrap"><span>Rp</span><input id="pcmp" type="text" inputmode="numeric" placeholder="Kosongkan jika tidak diskon" value="${f.compare_price ? fmtN(f.compare_price) : ""}" oninput="rpIn(this)"></div>
     <label for="pd">Deskripsi</label><textarea id="pd" rows="4" placeholder="Ceritakan jenis bunga, ukuran, atau nuansa warna...">${esc(f.description)}</textarea>
   </div><div class="col">
     <label>Foto produk (${ph.length}/6)</label>
@@ -37,7 +40,7 @@ async function produk() {
   ${prodList.map((p) => `<div class="box pl">${imgs(p)[0] ? `<img class="th2" src="${esc(imgs(p)[0])}" alt="">` : '<div class="th2">💐</div>'}<div class="pi"><b>${esc(p.name)}</b>${p.active ? "" : ' <span class="st st4">Disembunyikan</span>'}<div class="mut">${esc(p.category || "Tanpa kategori")}</div><div><span class="price">${rp(p.price)}</span>${p.compare_price > p.price ? ` <s class="was">${rp(p.compare_price)}</s>` : ""}</div></div><div class="pa"><button class="btn alt sm" onclick="edit('${p.id}')">Ubah</button><button class="btn alt sm" onclick="delP('${p.id}')">Hapus</button></div></div>`).join("") || '<p class="mut">Belum ada produk.</p>'}`;
 }
 function edit(id) { const p = prodList.find((x) => x.id == id); if (!p) return; f = { ...p }; produk(); scrollTo(0, 0); }
-function keep() { f = { ...f, name: $("pn").value, category: $("pc").value, price: +$("pp").value, compare_price: +$("pcmp").value || null, description: $("pd").value, active: $("pa").checked, aids: [...document.querySelectorAll(".pad:checked")].map((x) => x.value) }; }
+function keep() { f = { ...f, name: $("pn").value, category: $("pc").value, price: numVal($("pp").value), compare_price: numVal($("pcmp").value) || null, description: $("pd").value, active: $("pa").checked, aids: [...document.querySelectorAll(".pad:checked")].map((x) => x.value) }; }
 async function delP(id) { if (confirm("Hapus produk?")) { await db.from("products").delete().eq("id", id); produk(); } }
 async function toWebp(file, max = 1000) {
   const bm = await createImageBitmap(file), r = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
@@ -112,13 +115,17 @@ async function saveK() {
 }
 async function pengaturan() {
   const [{ data: s }, { data: a }] = await Promise.all([db.from("settings").select().single(), db.from("areas").select().order("name")]);
-  $("app").innerHTML = `<h1>Pengaturan</h1><div class="box"><label for="sn">Nama toko</label><input id="sn" value="${esc(s.store_name)}"><label for="sw">Nomor WhatsApp (format 62812…)</label><input id="sw" value="${esc(s.whatsapp)}"><label for="sb">Info rekening</label><textarea id="sb" rows="2">${esc(s.bank_info)}</textarea><p class="mut" id="sm"></p><button class="btn" onclick="saveS()">Simpan</button></div><h2>Area dan ongkir</h2>` +
-    (a || []).map((r) => `<div class="box sum"><span><b>${esc(r.name)}</b> ${r.active ? "" : "(nonaktif)"}</span><span><input type="number" style="width:110px" value="${r.fee}" onchange="db.from('areas').update({fee:+this.value}).eq('name',this.dataset.n).then(()=>{})" data-n="${esc(r.name)}"> <button class="btn alt sm" onclick="togArea(this.dataset.n,${!r.active})" data-n="${esc(r.name)}">${r.active ? "Nonaktifkan" : "Aktifkan"}</button></span></div>`).join("") +
-    `<div class="box"><div class="two"><div><label for="nan">Area baru</label><input id="nan"></div><div><label for="naf">Ongkir (Rp)</label><input id="naf" type="number"></div></div><button class="btn" onclick="addArea()">Tambah area</button></div>`;
+  $("app").innerHTML = `<h1>Pengaturan</h1><div class="box"><div class="two"><div><label for="sn" style="margin-top:0">Nama toko</label><input id="sn" value="${esc(s.store_name)}"></div><div><label for="sw" style="margin-top:0">Nomor WhatsApp (62812…)</label><input id="sw" value="${esc(s.whatsapp)}"></div></div>
+    <label for="sb">Info rekening</label><textarea id="sb" rows="2">${esc(s.bank_info)}</textarea>
+    <div class="factions"><button class="btn" onclick="saveS()">Simpan</button><span class="mut" id="sm"></span></div></div>
+    <div class="sech2"><span>Area &amp; Ongkir (${(a || []).length})</span><span class="mut" id="am" style="font-size:13px;font-weight:500"></span></div>
+    <div class="box alist">${(a || []).map((r) => `<div class="arow${r.active ? "" : " off"}"><span class="aname">${esc(r.name)}${r.active ? "" : ' <span class="st st4">Nonaktif</span>'}</span><div class="rpwrap"><span>Rp</span><input type="text" inputmode="numeric" value="${fmtN(r.fee)}" oninput="rpIn(this)" onchange="saveFee(this)" data-n="${esc(r.name)}"></div><button class="btn alt sm" onclick="togArea(this.dataset.n,${!r.active})" data-n="${esc(r.name)}">${r.active ? "Nonaktifkan" : "Aktifkan"}</button></div>`).join("")}</div>
+    <div class="box"><div class="two"><div><label for="nan" style="margin-top:0">Area baru</label><input id="nan" placeholder="Mis. Bekasi"></div><div><label for="naf" style="margin-top:0">Ongkir</label><div class="rpwrap"><span>Rp</span><input id="naf" type="text" inputmode="numeric" placeholder="20.000" oninput="rpIn(this)"></div></div></div><div class="factions"><button class="btn" onclick="addArea()">Tambah area</button></div></div>`;
 }
+async function saveFee(el) { const { error } = await db.from("areas").update({ fee: numVal(el.value) }).eq("name", el.dataset.n); if ($("am")) $("am").textContent = error ? "Gagal menyimpan ongkir." : `Ongkir ${el.dataset.n} tersimpan.`; }
 async function saveS() { const { error } = await db.from("settings").update({ store_name: $("sn").value, whatsapp: $("sw").value.replace(/\D/g, ""), bank_info: $("sb").value }).eq("id", 1); $("sm").textContent = error ? "Gagal menyimpan." : "Tersimpan."; }
 async function togArea(n, v) { await db.from("areas").update({ active: v }).eq("name", n); pengaturan(); }
-async function addArea() { if (!$("nan").value.trim()) return; await db.from("areas").insert({ name: $("nan").value.trim(), fee: +$("naf").value || 0 }); pengaturan(); }
+async function addArea() { if (!$("nan").value.trim()) return; await db.from("areas").insert({ name: $("nan").value.trim(), fee: numVal($("naf").value) }); pengaturan(); }
 let rg = 7, allO = [];
 async function laporan() {
   const { data: o } = await db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }); allO = o || [];

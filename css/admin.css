@@ -58,3 +58,14 @@ body.loggedout .side,body.loggedout header.mtop{display:none}body.loggedout main
 .adpill:has(input:checked){border-color:var(--pri);background:var(--soft);color:var(--pri);font-weight:600}
 .factions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.factions .btn{margin-top:0}
 .sech2{display:flex;justify-content:space-between;align-items:center;margin:24px 0 12px;font:800 17px var(--head)}
+.rpwrap{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden;transition:.15s border-color}
+.rpwrap:focus-within{border-color:var(--pri)}
+.rpwrap span{padding:0 8px 0 12px;font-size:13px;font-weight:700;color:var(--mut);user-select:none}
+.rpwrap input{border:0;background:transparent;padding:11px 12px 11px 0;font-weight:600;min-width:0}
+.rpwrap input:focus{outline:none}
+.alist{padding:0;overflow:hidden}
+.arow{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.arow:last-child{border-bottom:0}
+.arow .aname{flex:1;min-width:0;font-weight:600}.arow.off .aname{color:var(--mut)}
+.arow .rpwrap{width:136px;flex:none}.arow .rpwrap input{padding:7px 10px 7px 0;font-size:14px;text-align:right}
+@media(prefers-color-scheme:dark){.saved{color:#8fe0b0}}
