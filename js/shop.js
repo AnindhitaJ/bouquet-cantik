@@ -144,7 +144,10 @@ async function submit() {
 }
 function done() {
   const t = encodeURIComponent(`Halo kak Vita, saya sudah transfer untuk pesanan ${last.no} a.n. ${last.name} sebesar ${rp(last.total)}. Berikut bukti transfernya.`);
-  return `<div class="box"><h1>Pesanan ${esc(last.no)} dibuat</h1><p>Transfer <b>${rp(last.total)}</b> ke:<br><b>${esc(settings.bank_info)}</b></p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${settings.whatsapp}?text=${t}">Kirim bukti transfer via WhatsApp</a></div>`;
+  return `<div class="box"><h1>Pesanan ${esc(last.no)} dibuat <button type="button" class="btn alt sm" style="vertical-align:middle;margin-left:6px" onclick="navigator.clipboard?.writeText('${esc(last.no)}').then(()=>toast('Nomor pesanan disalin!'))">Salin</button></h1>
+  <p>Transfer <b>${rp(last.total)}</b> ke:<br><b>${esc(settings.bank_info)}</b></p>
+  <div class="note" style="margin:14px 0 4px">Simpan atau hafalkan nomor pesanan <b>${esc(last.no)}</b> ya, supaya gampang kalau mau cek di menu <a href="#pesanan" style="color:var(--pri);font-weight:600">Status Pesanan</a>. Kalau lupa atau butuh bantuan, bisa langsung tanya admin via WhatsApp.</div>
+  <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${settings.whatsapp}?text=${t}">Kirim bukti transfer via WhatsApp</a></div>`;
 }
 function pesananView() { return '<h1>Lihat Status Pesanan</h1><div class="box"><label for="cn">Nomor pesanan</label><input id="cn" placeholder="BCV-1001"><label for="ch">Nomor HP saat memesan</label><input id="ch" type="tel"><button class="btn" onclick="cek()">Lihat Status</button></div><div id="hs" style="margin-top:14px"></div>'; }
 async function cek() {
