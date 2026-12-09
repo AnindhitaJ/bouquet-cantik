@@ -72,7 +72,7 @@ async function detail(id) {
   const rel = (rl || []).sort((a, b) => (b.category == p.category) - (a.category == p.category)).slice(0, 5);
   const relHtml = rel.length ? `<h2 class="sech" style="margin-top:44px">Mungkin Anda suka</h2><div class="grid">${rel.map(card).join("")}</div>` : "";
   return `<a class="back" href="#">‹ Kembali</a><div class="det">${gallery(p)}<div class="info"><h1>${esc(p.name)}</h1><div class="price">${priceHtml(p)}</div>
-  <div class="note">Melayani pengiriman: ${areas.map((a) => esc(a.name)).join(", ")}.<br>Pesanan dikonfirmasi lewat WhatsApp.</div>${p.description ? `<p class="desc">${esc(p.description)}</p>` : ""}
+  <div class="note">Melayani pengiriman: ${areas.map((a) => esc(a.name)).join(", ")}.<br>Area lain di sekitar Jabodetabek? ${settings.whatsapp ? `<a href="https://wa.me/${settings.whatsapp}?text=${encodeURIComponent("Halo kak Vita, saya mau tanya pengiriman ke area ...")}" target="_blank" rel="noopener">Tanyakan ongkir via WhatsApp</a>.` : "Bisa tanyakan via WhatsApp."}</div>${p.description ? `<p class="desc">${esc(p.description)}</p>` : ""}
   <h3 class="step"><i>01</i> Kartu ucapan <small>opsional</small></h3><div class="chips">${Object.keys(OCC).map((k) => `<button type="button" class="chip" onclick="occ('${k}')">${k}</button>`).join("")}</div>
   <label for="to">Untuk (nama penerima)</label><input id="to"><label for="fr">Dari (nama pengirim)</label><input id="fr"><label for="msg">Pesan</label><textarea id="msg" rows="3" maxlength="200"></textarea>
   ${cur.ad.length ? `<h3 class="step"><i>02</i> Tambahan</h3>` + cur.ad.map((a) => `<label class="chk"><input type="checkbox" class="ad" value="${a.id}" onchange="updDet()"> ${esc(a.name)} (+${rp(a.price)})</label>`).join("") : ""}
