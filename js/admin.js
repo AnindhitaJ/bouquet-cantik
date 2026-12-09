@@ -188,19 +188,29 @@ async function bUp(file) {
 }
 async function banner() {
   const [{ data: l, error }, { data: ps }] = await Promise.all([db.from("banners").select().order("sort_order").order("created_at", { ascending: false }), db.from("products").select("id,name,image_url,images").order("name")]);
-  if (error) { $("app").innerHTML = '<h1>Banner</h1><div class="err">Tabel banner belum ada. Jalankan tambahan_banner.sql di SQL Editor Supabase.</div>'; return; }
+  if (error) { $("app").innerHTML = '<h1>Banner</h1><div class="err">Tabel banner belum ada. Jalankan schema.sql di SQL Editor Supabase.</div>'; return; }
   bnl = l || []; pdl = ps || [];
   const opt = (sel) => pdl.map((p) => `<option value="${p.id}"${p.id == sel ? " selected" : ""}>${esc(p.name)}</option>`).join("");
   const pv = bf.image_url ? `<img class="bprev" src="${esc(bf.image_url)}" alt="">` : "";
   $("app").innerHTML = `<h1>Banner</h1><div class="box"><div class="chips">${[["upload", "Upload gambar"], ["product", "Ambil dari produk"]].map(([v, t]) => `<button class="chip${bf.src == v ? " on" : ""}" onclick="bSrc('${v}')">${t}</button>`).join("")}</div>
-  ${bf.src == "upload" ? `<label for="bi">Gambar banner</label><input id="bi" type="file" accept="image/*" onchange="bUp(this.files[0])"><p class="mut" style="font-size:13px;margin:6px 0 0">Disarankan 1600×600 px, bagian penting di tengah gambar.</p>${pv}<label for="bl">Tautkan ke produk (opsional)</label><select id="bl"><option value="">Tanpa tautan</option>${opt(bf.product_id)}</select>` : `<label for="bp">Pilih produk</label><select id="bp" onchange="bPick(this.value)"><option value="">Pilih produk…</option>${opt(bf.product_id)}</select><p class="mut" style="font-size:13px;margin:6px 0 0">Foto utama produk dipakai sebagai banner dan mengarah ke halaman produknya.</p>${pv}`}
-  <label for="bt">Judul (opsional)</label><input id="bt" value="${esc(bf.title)}"><label for="bs">Teks kecil (opsional)</label><input id="bs" value="${esc(bf.subtitle)}"><p class="mut" id="bm"></p><button class="btn" onclick="saveB()">Tambah banner</button></div>
+  <div class="pform"><div class="col">
+    ${bf.src == "upload" ? `<label for="bl">Tautkan ke produk (opsional)</label><select id="bl"><option value="">Tanpa tautan</option>${opt(bf.product_id)}</select>` : `<label for="bp">Pilih produk</label><select id="bp" onchange="bPick(this.value)"><option value="">Pilih produk…</option>${opt(bf.product_id)}</select><p class="mut" style="font-size:12px;margin:6px 0 0">Foto utama produk dipakai sebagai banner dan mengarah ke halaman produknya.</p>`}
+    <label for="bt">Judul (opsional)</label><input id="bt" placeholder="Mis. Promo Wisuda Spesial" value="${esc(bf.title)}">
+    <label for="bs">Teks kecil (opsional)</label><input id="bs" placeholder="Mis. Diskon 10% hingga akhir bulan" value="${esc(bf.subtitle)}">
+  </div><div class="col">
+    ${bf.src == "upload" ? `<label>Gambar banner</label><div class="drop" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="event.preventDefault();this.classList.remove('drag');bUp(event.dataTransfer.files[0])"><input id="bi" type="file" accept="image/*" onchange="bUp(this.files[0])"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><b>Pilih atau tarik gambar ke sini</b><span>Disarankan 1600×600 px · bagian penting di tengah</span></div>${pv}` : `<label>Preview banner</label>${pv || '<div class="drop" style="cursor:default;opacity:.7"><b>Belum ada foto</b><span>Pilih produk di sebelah kiri</span></div>'}`}
+  </div></div>
+  <p class="mut" id="bm" style="margin:10px 0 0"></p>
+  <div class="factions"><button class="btn" id="sbb" onclick="saveB()">Tambah banner</button></div></div>
+  <div class="sech2"><span>Daftar Banner (${bnl.length})</span></div>
   ${bnl.map((b, i) => `<div class="box bl"><img class="bth" src="${esc(b.image_url)}" alt=""><div class="pi"><b>${esc(b.title || "(tanpa judul)")}</b>${b.active ? "" : ' <span class="st st4">Nonaktif</span>'}<div class="mut">${esc(b.subtitle || "")}</div><div class="mut">${b.product_id ? "Menuju: " + esc(pdl.find((p) => p.id == b.product_id)?.name || "produk") : "Tanpa tautan"}</div></div><div class="pa"><button class="btn alt sm" ${i ? "" : "disabled"} onclick="moveB(${i},-1)" aria-label="Naik">▲</button><button class="btn alt sm" ${i < bnl.length - 1 ? "" : "disabled"} onclick="moveB(${i},1)" aria-label="Turun">▼</button><button class="btn alt sm" onclick="tog('banners','${b.id}',${!b.active},banner)">${b.active ? "Nonaktifkan" : "Aktifkan"}</button><button class="btn alt sm" onclick="rm('banners','${b.id}',banner)">Hapus</button></div></div>`).join("") || '<p class="mut">Belum ada banner.</p>'}`;
 }
 async function saveB() {
   bKeep(); if (!bf.image_url) return $("bm").textContent = "Pilih gambar atau produk dulu.";
+  $("sbb").disabled = true;
   const { error } = await db.from("banners").insert({ image_url: bf.image_url, title: bf.title || null, subtitle: bf.subtitle || null, product_id: bf.product_id || null, sort_order: bnl.length });
-  if (error) return $("bm").textContent = "Gagal menyimpan banner."; bf = { src: bf.src }; banner();
+  if (error) { $("sbb").disabled = false; return $("bm").textContent = "Gagal menyimpan banner."; }
+  bf = { src: bf.src }; banner();
 }
 async function moveB(i, d) { const a = [...bnl], j = i + d; [a[i], a[j]] = [a[j], a[i]]; await Promise.all(a.map((b, k) => db.from("banners").update({ sort_order: k }).eq("id", b.id))); banner(); }
 init();
