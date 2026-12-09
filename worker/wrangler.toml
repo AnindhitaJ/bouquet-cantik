@@ -6,6 +6,6 @@ binding = "BUCKET"
 bucket_name = "bouquet-cantik"
 [vars]
 ALLOW_ORIGIN = "https://bouquet-cantik.vercel.app"
-PUBLIC_URL = "https://pub-bbb87b008583408f932865e06c6d0cfd.r2.dev"
+PUBLIC_URL = "https://bouquet-upload.dhitajo2004.workers.dev"
 SUPABASE_URL = "https://wbkvfvdajsfuntrdtyjx.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_pKwTo8GAtEdrCfdTBNMizw_MaqAM3kV"
