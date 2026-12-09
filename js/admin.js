@@ -85,7 +85,7 @@ const waOrd = (x) => {
   return `https://wa.me/${ph}?text=${encodeURIComponent(m)}`;
 };
 async function pesanan() {
-  const { data: o } = await db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false });
+  const { data: o } = await db.from("orders").select("*, order_items(*)").is("deleted_at", null).order("created_at", { ascending: false });
   ordAll = o || [];
   $("app").innerHTML = `<h1>Pesanan</h1><input type="search" id="os" placeholder="Cari no. pesanan, nama, atau HP…" value="${esc(oq)}" oninput="oq=this.value;drawOrd()" style="margin-bottom:12px"><div class="chips" id="oc"></div><div id="ol"></div>`;
   drawOrd();
@@ -104,8 +104,8 @@ function drawOrd() {
 }
 async function delO(id) {
   const x = ordAll.find((o) => o.id == id); if (!x) return;
-  if (!confirm(`Hapus pesanan ${x.no} a.n. ${x.name} (${rp(x.total)})?\n\nPesanan dihapus permanen dan tidak dihitung lagi di laporan. Kalau pesanan hanya dibatalkan, lebih baik ubah statusnya jadi Batal.`)) return;
-  const y = scrollY, { data, error } = await db.from("orders").delete().eq("id", id).select();
+  if (!confirm(`Hapus pesanan ${x.no} a.n. ${x.name} (${rp(x.total)})?\n\nPesanan disembunyikan dari daftar admin dan laporan, namun pembelinya masih bisa melihat keterangan bahwa pesanan telah dihapus.`)) return;
+  const y = scrollY, { data, error } = await db.from("orders").update({ deleted_at: new Date().toISOString() }).eq("id", id).select();
   if (error || !data?.length) return alert("Gagal menghapus pesanan.");
   await pesanan(); scrollTo(0, y);
 }
@@ -158,7 +158,7 @@ async function addArea() { if (!$("nan").value.trim()) return; await db.from("ar
 let rg = 7, allO = [];
 const wibDate = (d) => new Date(new Date(d).getTime() + 7 * 36e5).toISOString().slice(0, 10);
 async function laporan() {
-  const { data: o } = await db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }); allO = o || [];
+  const { data: o } = await db.from("orders").select("*, order_items(*)").is("deleted_at", null).order("created_at", { ascending: false }); allO = o || [];
   const from = rg ? Date.now() - rg * 864e5 : 0, l = allO.filter((x) => ["Diproses", "Dikirim", "Selesai"].includes(x.status) && new Date(x.created_at) >= from), tot = l.reduce((s, x) => s + x.total, 0), by = {}, top = {};
   l.forEach((x) => { const d = wibDate(x.created_at); by[d] = (by[d] || 0) + x.total; (x.order_items || []).forEach((i) => { top[i.product_name] ||= { q: 0, r: 0 }; top[i.product_name].q += i.qty; top[i.product_name].r += i.unit_price * i.qty; }); });
   const days = [...Array(7)].map((_, i) => new Date(Date.now() + 7 * 36e5 - (6 - i) * 864e5).toISOString().slice(0, 10)), mx = Math.max(1, ...days.map((d) => by[d] || 0)), tp = Object.keys(top).sort((a, b) => top[b].q - top[a].q).slice(0, 5);

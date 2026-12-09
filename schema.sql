@@ -16,7 +16,7 @@ create table bouquet.banners(id uuid primary key default gen_random_uuid(), imag
 create table bouquet.addons(id uuid primary key default gen_random_uuid(), name text not null, price int not null check(price>=0), active boolean default true);
 create table bouquet.product_addons(product_id uuid references bouquet.products on delete cascade, addon_id uuid references bouquet.addons on delete cascade, primary key(product_id,addon_id));
 create table bouquet.promos(id uuid primary key default gen_random_uuid(), code text unique not null, kind text check(kind in('percent','amount')), value int not null, min_order int default 0, starts_on date, ends_on date, quota int, used int default 0, active boolean default true);
-create table bouquet.orders(id uuid primary key default gen_random_uuid(), no text unique default ('BCV-'||nextval('bouquet.order_seq')), name text, phone text, area text, address text, deliver_on date, deliver_slot text, card_message text, note text, subtotal int, shipping int, discount int default 0, promo_code text, total int, status text default 'Menunggu pembayaran', created_at timestamptz default now());
+create table bouquet.orders(id uuid primary key default gen_random_uuid(), no text unique default ('BCV-'||nextval('bouquet.order_seq')), name text, phone text, area text, address text, deliver_on date, deliver_slot text, card_message text, note text, subtotal int, shipping int, discount int default 0, promo_code text, total int, status text default 'Menunggu pembayaran', deleted_at timestamptz, created_at timestamptz default now());
 create table bouquet.order_items(id uuid primary key default gen_random_uuid(), order_id uuid references bouquet.orders on delete cascade, product_name text, qty int, unit_price int, addons jsonb default '[]');
 create index on bouquet.orders(created_at desc);
 
@@ -68,16 +68,18 @@ grant execute on function bouquet.create_order(jsonb) to anon, authenticated;
 -- Kembalikan kuota promo otomatis jika pesanan dibatalkan atau dihapus
 create function bouquet.sync_promo_used() returns trigger language plpgsql security definer set search_path=bouquet,public as $$
 begin
- if tg_op='DELETE' and old.promo_code is not null and old.status<>'Batal' then
+ if tg_op='DELETE' and old.promo_code is not null and old.status<>'Batal' and old.deleted_at is null then
   update promos set used=greatest(0,used-1) where code=old.promo_code;
  elsif tg_op='UPDATE' and old.promo_code is not null then
-  if old.status<>'Batal' and new.status='Batal' then update promos set used=greatest(0,used-1) where code=old.promo_code;
-  elsif old.status='Batal' and new.status<>'Batal' then update promos set used=used+1 where code=new.promo_code;
+  if (old.status<>'Batal' and old.deleted_at is null) and (new.status='Batal' or new.deleted_at is not null) then
+   update promos set used=greatest(0,used-1) where code=old.promo_code;
+  elsif (old.status='Batal' or old.deleted_at is not null) and (new.status<>'Batal' and new.deleted_at is null) then
+   update promos set used=used+1 where code=new.promo_code;
   end if;
  end if;
  return coalesce(new,old);
 end $$;
-create trigger trg_orders_promo after update of status or delete on bouquet.orders for each row execute function bouquet.sync_promo_used();
+create trigger trg_orders_promo after update of status, deleted_at or delete on bouquet.orders for each row execute function bouquet.sync_promo_used();
 
 -- Cek status pesanan oleh pembeli (cocokkan nomor pesanan + nomor HP)
 create function bouquet.track_order(p_no text, p_phone text) returns jsonb language plpgsql stable security definer set search_path=bouquet,public as $$
@@ -87,7 +89,7 @@ begin
  select * into o from orders where upper(no)=upper(trim(p_no)) and phone=ph;
  if not found then return null; end if;
  select coalesce(jsonb_agg(jsonb_build_object('q',qty,'n',product_name)),'[]') into its from order_items where order_id=o.id;
- return jsonb_build_object('no',o.no,'status',o.status,'deliver_on',o.deliver_on,'slot',o.deliver_slot,'area',o.area,'total',o.total,'items',its);
+ return jsonb_build_object('no',o.no,'status',o.status,'deleted',o.deleted_at is not null,'deliver_on',o.deliver_on,'slot',o.deliver_slot,'area',o.area,'total',o.total,'items',its);
 end $$;
 grant execute on function bouquet.track_order(text, text) to anon, authenticated;
 
