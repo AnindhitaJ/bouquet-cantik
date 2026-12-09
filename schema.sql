@@ -39,9 +39,12 @@ grant select, insert, update, delete on all tables in schema bouquet to authenti
 
 -- Hitung & simpan pesanan di database (harga tidak bisa diubah dari browser)
 create function bouquet.create_order(p jsonb) returns jsonb language plpgsql security definer set search_path=bouquet,public as $$
-declare a areas; pr promos; o orders; it jsonb; pd products; q int; u int; s int:=0; d int:=0; code text; adt int; adn jsonb; rws jsonb:='[]';
+declare a areas; pr promos; o orders; it jsonb; pd products; q int; u int; s int:=0; d int:=0; code text; adt int; adn jsonb; rws jsonb:='[]'; wib_now timestamp:=now() at time zone 'Asia/Jakarta'; td date:=wib_now::date; dl date;
 begin
  if coalesce(trim(p->>'name'),'')='' or length(regexp_replace(coalesce(p->>'phone',''),'\D','','g'))<9 or coalesce(trim(p->>'address'),'')='' or coalesce(p->>'deliverOn','')='' then raise exception 'Lengkapi nama, nomor HP, alamat, dan tanggal kirim.'; end if;
+ dl:=(p->>'deliverOn')::date;
+ if dl<td then raise exception 'Tanggal kirim sudah lewat.'; end if;
+ if dl=td and extract(hour from wib_now)>=15 then raise exception 'Pesanan untuk hari ini sudah ditutup. Silakan pilih tanggal besok atau setelahnya.'; end if;
  select * into a from areas where name=p->>'area' and active; if not found then raise exception 'Area pengiriman tidak tersedia.'; end if;
  for it in select value from jsonb_array_elements(p->'items') loop
   select * into pd from products where id=(it->>'productId')::uuid and active; if not found then raise exception 'Ada produk yang sudah tidak tersedia.'; end if;
@@ -52,15 +55,29 @@ begin
  if s=0 then raise exception 'Keranjang kosong.'; end if;
  if coalesce(trim(p->>'promo'),'')<>'' then
   select * into pr from promos where lower(code)=lower(trim(p->>'promo')) and active for update;
-  if not found or s<pr.min_order or (pr.starts_on is not null and current_date<pr.starts_on) or (pr.ends_on is not null and current_date>pr.ends_on) or (pr.quota is not null and pr.used>=pr.quota) then raise exception 'Kode promo tidak berlaku.'; end if;
+  if not found or s<pr.min_order or (pr.starts_on is not null and td<pr.starts_on) or (pr.ends_on is not null and td>pr.ends_on) or (pr.quota is not null and pr.used>=pr.quota) then raise exception 'Kode promo tidak berlaku.'; end if;
   d:=case when pr.kind='percent' then round(s*pr.value/100.0) else least(pr.value,s) end; code:=pr.code; update promos set used=used+1 where id=pr.id;
  end if;
  insert into orders(name,phone,area,address,deliver_on,deliver_slot,card_message,subtotal,shipping,discount,promo_code,total)
-  values(trim(p->>'name'),regexp_replace(p->>'phone','\D','','g'),a.name,trim(p->>'address'),(p->>'deliverOn')::date,p->>'slot',p->>'card',s,a.fee,d,code,s+a.fee-d) returning * into o;
+  values(trim(p->>'name'),regexp_replace(p->>'phone','\D','','g'),a.name,trim(p->>'address'),dl,p->>'slot',p->>'card',s,a.fee,d,code,s+a.fee-d) returning * into o;
  insert into order_items(order_id,product_name,qty,unit_price,addons) select o.id,r->>'n',(r->>'q')::int,(r->>'u')::int,r->'a' from jsonb_array_elements(rws) r;
  return jsonb_build_object('no',o.no,'total',o.total);
 end $$;
 grant execute on function bouquet.create_order(jsonb) to anon, authenticated;
+
+-- Kembalikan kuota promo otomatis jika pesanan dibatalkan atau dihapus
+create function bouquet.sync_promo_used() returns trigger language plpgsql security definer set search_path=bouquet,public as $$
+begin
+ if tg_op='DELETE' and old.promo_code is not null and old.status<>'Batal' then
+  update promos set used=greatest(0,used-1) where code=old.promo_code;
+ elsif tg_op='UPDATE' and old.promo_code is not null then
+  if old.status<>'Batal' and new.status='Batal' then update promos set used=greatest(0,used-1) where code=old.promo_code;
+  elsif old.status='Batal' and new.status<>'Batal' then update promos set used=used+1 where code=new.promo_code;
+  end if;
+ end if;
+ return coalesce(new,old);
+end $$;
+create trigger trg_orders_promo after update of status or delete on bouquet.orders for each row execute function bouquet.sync_promo_used();
 
 -- Cek status pesanan oleh pembeli (cocokkan nomor pesanan + nomor HP)
 create function bouquet.track_order(p_no text, p_phone text) returns jsonb language plpgsql stable security definer set search_path=bouquet,public as $$
