@@ -103,7 +103,7 @@ function drawOrd() {
   $("ol").innerHTML = l.map((x) => `<div class="box ord"><div class="oh"><div><b>${esc(x.no)}</b> <span class="mut">${tm(x.created_at)}</span></div><span class="st st${STC[x.status] ?? 0}">${esc(x.status)}</span></div>
   <div class="og"><div><span class="lb">Pemesan</span>${esc(x.name)}<br><span class="mut">${esc(x.phone)}</span></div><div><span class="lb">Kirim</span>${esc(x.deliver_on)} · ${esc(x.deliver_slot)}<br><span class="mut">${esc(x.area)}</span></div><div><span class="lb">Alamat</span>${esc(x.address)}</div></div>
   <div class="oi">${(x.order_items || []).map((i) => `<div>${i.qty}× ${esc(i.product_name)}${i.addons?.length ? " + " + esc(i.addons.join(", ")) : ""}</div>`).join("")}</div>${x.card_message ? `<div class="ocard"><b>Kartu ucapan</b><br>${esc(x.card_message).replace(/\n/g, "<br>")}</div>` : ""}
-  <div class="of"><b class="price">${rp(x.total)}</b>${x.promo_code ? `<span class="mut">Promo ${esc(x.promo_code)}: −${rp(x.discount)}</span>` : ""}<span class="sp"></span><select onchange="setSt('${x.id}',this.value)">${ST.map((st) => `<option ${st == x.status ? "selected" : ""}>${st}</option>`).join("")}</select><a class="btn alt sm" target="_blank" rel="noopener" href="${waOrd(x)}">WhatsApp</a><button class="btn alt sm" onclick="delO('${x.id}')">Hapus</button></div></div>`).join("") || '<p class="mut">Tidak ada pesanan.</p>';
+  <div class="of"><b class="price">${rp(x.total)}</b>${x.payment_method ? `<span class="st st4">${esc(x.payment_method)}</span>` : ""}${x.promo_code ? `<span class="mut">Promo ${esc(x.promo_code)}: −${rp(x.discount)}</span>` : ""}<span class="sp"></span><select onchange="setSt('${x.id}',this.value)">${ST.map((st) => `<option ${st == x.status ? "selected" : ""}>${st}</option>`).join("")}</select><a class="btn alt sm" target="_blank" rel="noopener" href="${waOrd(x)}">WhatsApp</a><button class="btn alt sm" onclick="delO('${x.id}')">Hapus</button></div></div>`).join("") || '<p class="mut">Tidak ada pesanan.</p>';
 }
 async function delO(id) {
   const x = ordAll.find((o) => o.id == id); if (!x) return;
@@ -147,17 +147,34 @@ async function saveK() {
   if (error) return $("pm").textContent = "Gagal (kode mungkin sudah ada).";
   prEdit = null; toast("Promo tersimpan."); promo();
 }
+let setQris = null;
+async function qrisUp(file) {
+  if (!file) return;
+  toast("Mengunggah QRIS…");
+  try {
+    const { data } = await db.auth.getSession();
+    const r = await fetch(CFG.UPLOAD_URL, { method: "PUT", headers: { "Content-Type": "image/webp", Authorization: "Bearer " + data.session.access_token }, body: await toWebp(file, 1000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    setQris = (await r.json()).url;
+    await db.from("settings").update({ qris_url: setQris }).eq("id", 1);
+    toast("QRIS tersimpan."); pengaturan();
+  } catch { toast("Gagal mengunggah QRIS."); }
+}
+async function qrisDel() { setQris = null; await db.from("settings").update({ qris_url: null }).eq("id", 1); toast("QRIS dihapus."); pengaturan(); }
 async function pengaturan() {
   const [{ data: s }, { data: a }] = await Promise.all([db.from("settings").select().single(), db.from("areas").select().order("name")]);
+  setQris = s.qris_url || null;
   $("app").innerHTML = `<h1>Pengaturan</h1><div class="box"><div class="two"><div><label for="sn" style="margin-top:0">Nama toko</label><input id="sn" value="${esc(s.store_name)}"></div><div><label for="sw" style="margin-top:0">Nomor WhatsApp (62812…)</label><input id="sw" value="${esc(s.whatsapp)}"></div></div>
     <label for="sb">Info rekening</label><textarea id="sb" rows="2">${esc(s.bank_info)}</textarea>
+    <label>QRIS Statis (opsional)</label>
+    ${setQris ? `<div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-top:6px"><img class="qris" src="${esc(setQris)}" alt="QRIS" style="margin:0;max-width:160px"><div class="pa"><button type="button" class="btn alt sm" onclick="qrisDel()">Hapus QRIS</button></div></div>` : `<div class="drop" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="event.preventDefault();this.classList.remove('drag');qrisUp(event.dataTransfer.files[0])"><input type="file" accept="image/*" onchange="qrisUp(this.files[0])"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><b>Upload gambar QRIS</b><span>Jika diisi, pembeli bisa memilih bayar via QRIS saat checkout</span></div>`}
     <div class="factions"><button class="btn" onclick="saveS()">Simpan</button><span class="mut" id="sm"></span></div></div>
     <div class="sech2"><span>Area &amp; Ongkir (${(a || []).length})</span><span class="mut" id="am" style="font-size:13px;font-weight:500"></span></div>
     <div class="box alist">${(a || []).map((r) => `<div class="arow${r.active ? "" : " off"}"><span class="aname">${esc(r.name)}${r.active ? "" : ' <span class="st st4">Nonaktif</span>'}</span><div class="rpwrap"><span>Rp</span><input type="text" inputmode="numeric" value="${fmtN(r.fee)}" oninput="rpIn(this)" onchange="saveFee(this)" data-n="${esc(r.name)}"></div><button class="btn alt sm" onclick="togArea(this.dataset.n,${!r.active})" data-n="${esc(r.name)}">${r.active ? "Nonaktifkan" : "Aktifkan"}</button></div>`).join("")}</div>
     <div class="box"><div class="two"><div><label for="nan" style="margin-top:0">Area baru</label><input id="nan" placeholder="Mis. Bekasi"></div><div><label for="naf" style="margin-top:0">Ongkir</label><div class="rpwrap"><span>Rp</span><input id="naf" type="text" inputmode="numeric" placeholder="20.000" oninput="rpIn(this)"></div></div></div><div class="factions"><button class="btn" onclick="addArea()">Tambah area</button></div></div>`;
 }
 async function saveFee(el) { const { error } = await db.from("areas").update({ fee: numVal(el.value) }).eq("name", el.dataset.n); toast(error ? "Gagal menyimpan ongkir." : `Ongkir ${el.dataset.n} tersimpan.`); }
-async function saveS() { const { error } = await db.from("settings").update({ store_name: $("sn").value, whatsapp: $("sw").value.replace(/\D/g, ""), bank_info: $("sb").value }).eq("id", 1); toast(error ? "Gagal menyimpan." : "Pengaturan tersimpan."); }
+async function saveS() { const { error } = await db.from("settings").update({ store_name: $("sn").value, whatsapp: $("sw").value.replace(/\D/g, ""), bank_info: $("sb").value, qris_url: setQris }).eq("id", 1); toast(error ? "Gagal menyimpan." : "Pengaturan tersimpan."); }
 async function togArea(n, v) { await db.from("areas").update({ active: v }).eq("name", n); pengaturan(); }
 async function addArea() { if (!$("nan").value.trim()) return; await db.from("areas").insert({ name: $("nan").value.trim(), fee: numVal($("naf").value) }); pengaturan(); }
 let rg = 7, allO = [];

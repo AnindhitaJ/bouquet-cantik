@@ -113,3 +113,5 @@ footer{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .bad-in{border-color:#c62828!important;box-shadow:0 0 0 3px rgba(198,40,40,.14)!important}
 .ferr{color:#b71c1c;font-size:12px;font-weight:600;margin-top:4px;min-height:0}.ferr:empty{display:none}
 @media(prefers-color-scheme:dark){.bad-in{border-color:#ff8a80!important;box-shadow:0 0 0 3px rgba(255,138,128,.16)!important}.ferr{color:#ff8a80}}
+.qris{display:block;max-width:260px;width:100%;border-radius:12px;border:1px solid var(--line);margin:12px 0;background:#fff}
+.pms{display:grid;grid-template-columns:1fr 1fr;gap:8px}

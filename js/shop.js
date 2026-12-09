@@ -1,4 +1,4 @@
-let settings = {}, areas = [], cur = null, last = JSON.parse(sessionStorage.getItem("last") || "null"), prods = [], cats = [], cat = -1, q = "", sort = "new", promo = "", promoRes = null, selArea = "", cart = JSON.parse(localStorage.getItem("cart") || "[]");
+let settings = {}, areas = [], cur = null, last = JSON.parse(sessionStorage.getItem("last") || "null"), prods = [], cats = [], cat = -1, q = "", sort = "new", promo = "", promoRes = null, selArea = "", payMethod = "Transfer", cart = JSON.parse(localStorage.getItem("cart") || "[]");
 const save = () => { localStorage.setItem("cart", JSON.stringify(cart)); const n = cart.reduce((s, i) => s + i.qty, 0); $("cnt").textContent = n; $("cnt").hidden = !n; };
 const sub = () => cart.reduce((x, i) => x + i.unit * i.qty, 0);
 const OCC = { "Ulang tahun": "Selamat ulang tahun! Semoga selalu bahagia dan sehat.", "Anniversary": "Selamat anniversary. Terima kasih sudah menemani sampai hari ini.", "Romantis": "Untukmu yang selalu di hati.", "Selamat": "Selamat atas pencapaianmu! Kami ikut bangga.", "Wisuda": "Selamat wisuda! Semoga ilmunya berkah dan sukses selalu.", "Duka cita": "Turut berduka cita. Semoga keluarga diberi kekuatan dan ketabahan." };
@@ -125,7 +125,8 @@ function cartView() {
 const wibNow = () => new Date(Date.now() + 7 * 36e5), wibHour = () => wibNow().getUTCHours();
 const mark = () => document.querySelectorAll(".dc").forEach((b) => b.classList.toggle("on", b.dataset.d == $("tg").value));
 const pickD = (v) => { $("tg").value = v; mark(); clrF("tg"); };
-const pickT = (b) => { $("jm").value = b.dataset.t; document.querySelectorAll(".tc").forEach((x) => x.classList.toggle("on", x === b)); };
+const pickT = (b) => { $("jm").value = b.dataset.t; document.querySelectorAll(".tc[data-t]").forEach((x) => x.classList.toggle("on", x === b)); };
+const pickPM = (b) => { payMethod = b.dataset.pm; document.querySelectorAll(".tc[data-pm]").forEach((x) => x.classList.toggle("on", x === b)); };
 function checkout() {
   if (!cart.length) return cartView();
   const cut = wibHour() >= (CFG.CUTOFF_HOUR ?? 15), wibDay = (i) => new Date(Date.now() + 7 * 36e5 + i * 864e5), minD = wibDay(cut ? 1 : 0).toISOString().slice(0, 10);
@@ -134,9 +135,10 @@ function checkout() {
   return `<a class="back" href="#keranjang">‹ Kembali ke keranjang</a><h1>Detail Pemesanan</h1><div class="two-col"><div>
   <div class="box"><h3 class="step">Penerima</h3><label for="nm">Nama</label><input id="nm" autocomplete="name" oninput="clrF('nm')"><div class="ferr" id="e_nm"></div><label for="hp">Nomor HP (WhatsApp)</label><input id="hp" type="tel" inputmode="numeric" placeholder="081234567890" autocomplete="tel" oninput="this.value=this.value.replace(/\D/g,'');clrF('hp')"><div class="ferr" id="e_hp"></div></div>
   <div class="box"><h3 class="step">Alamat</h3><label for="ar">Area pengiriman</label><select id="ar" onchange="selArea=this.value;clrF('ar');upd()">${selArea ? "" : '<option value="">Pilih area pengiriman</option>'}${areas.map((a) => `<option${a.name == selArea ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select><div class="ferr" id="e_ar"></div><label for="al">Alamat lengkap</label><textarea id="al" rows="3" placeholder="Nama jalan, nomor rumah, RT/RW, atau patokan" oninput="clrF('al')"></textarea><div class="ferr" id="e_al"></div></div>
-  <div class="box"><h3 class="step">Jadwal kirim</h3><div class="dcs">${days}</div><p class="mut" style="font-size:13px;margin:8px 0 0">Pesanan untuk hari ini diterima sebelum pukul ${String(CFG.CUTOFF_HOUR ?? 15).padStart(2, "0")}.00.</p><label for="tg">Atau pilih tanggal lain</label><input id="tg" type="date" min="${minD}" value="${minD}" onchange="mark();clrF('tg')"><div class="ferr" id="e_tg"></div><label>Jam kirim</label><div class="tcs">${slots}</div><input id="jm" type="hidden" value="09.00–12.00"></div></div>
+  <div class="box"><h3 class="step">Jadwal kirim</h3><div class="dcs">${days}</div><p class="mut" style="font-size:13px;margin:8px 0 0">Pesanan untuk hari ini diterima sebelum pukul ${String(CFG.CUTOFF_HOUR ?? 15).padStart(2, "0")}.00.</p><label for="tg">Atau pilih tanggal lain</label><input id="tg" type="date" min="${minD}" value="${minD}" onchange="mark();clrF('tg')"><div class="ferr" id="e_tg"></div><label>Jam kirim</label><div class="tcs">${slots}</div><input id="jm" type="hidden" value="09.00–12.00"></div>
+  ${settings.qris_url ? `<div class="box"><h3 class="step">Metode pembayaran</h3><div class="pms"><button type="button" class="tc${payMethod != "QRIS" ? " on" : ""}" data-pm="Transfer" onclick="pickPM(this)"><b>Transfer Bank</b><span>${esc(settings.bank_info || "Rekening toko")}</span></button><button type="button" class="tc${payMethod == "QRIS" ? " on" : ""}" data-pm="QRIS" onclick="pickPM(this)"><b>QRIS</b><span>Scan &amp; kirim bukti</span></button></div></div>` : ""}</div>
   <aside class="sumbox"><h3 class="step">Ringkasan</h3>${cart.map((i) => `<div class="sum"><span>${i.qty}× ${esc(i.name)}</span><span>${rp(i.unit * i.qty)}</span></div>`).join("")}<div class="sum"><span>Subtotal</span><span id="sb"></span></div><div class="sum" id="dsc" hidden><span>Diskon promo</span><span id="dscv"></span></div><div class="sum"><span>Ongkir</span><span id="ok"></span></div><div class="sum tot"><span>Total</span><b id="tt"></b></div>
-  <p class="mut" style="font-size:13px">Pembayaran lewat transfer ke ${esc(settings.bank_info || "rekening toko")}.</p><div class="err" id="err" role="alert"></div><button class="btn blk" id="go" onclick="submit()">Buat Pesanan</button></aside></div>`;
+  <p class="mut" style="font-size:13px">${settings.qris_url ? "Pilih Transfer Bank atau QRIS, lalu konfirmasi bukti bayar via WhatsApp." : `Pembayaran lewat transfer ke ${esc(settings.bank_info || "rekening toko")}.`}</p><div class="err" id="err" role="alert"></div><button class="btn blk" id="go" onclick="submit()">Buat Pesanan</button></aside></div>`;
 }
 function upd() {
   if (!$("ar")) return; const f = areas.find((a) => a.name == $("ar").value)?.fee || 0, s = sub(), d = promoRes?.ok ? promoRes.discount : 0;
@@ -163,16 +165,17 @@ async function submit() {
   }
   $("go").disabled = true;
   const kartu = cart.filter((i) => i.to || i.from || i.msg).map((i) => `${i.name}: untuk ${i.to || "-"}, dari ${i.from || "-"}. ${i.msg || ""}`).join("\n");
-  const { data, error } = await db.rpc("create_order", { p: { name: v("nm"), phone: v("hp"), area: v("ar"), address: v("al"), deliverOn: v("tg"), slot: v("jm"), card: kartu, promo, items: cart } });
+  const { data, error } = await db.rpc("create_order", { p: { name: v("nm"), phone: v("hp"), area: v("ar"), address: v("al"), deliverOn: v("tg"), slot: v("jm"), card: kartu, payment: settings.qris_url ? payMethod : "Transfer", promo, items: cart } });
   $("go").disabled = false; if (error) { $("err").textContent = error.message; return; }
-  last = { ...data, name: v("nm") }; sessionStorage.setItem("last", JSON.stringify(last)); cart = []; promo = ""; promoRes = null; save(); location.hash = "selesai";
+  last = { ...data, name: v("nm"), payment: settings.qris_url ? payMethod : "Transfer" }; sessionStorage.setItem("last", JSON.stringify(last)); cart = []; promo = ""; promoRes = null; save(); location.hash = "selesai";
 }
 function done() {
-  const t = encodeURIComponent(`Halo kak Vita, saya sudah transfer untuk pesanan ${last.no} a.n. ${last.name} sebesar ${rp(last.total)}. Berikut bukti transfernya.`);
+  const qris = last.payment == "QRIS" && settings.qris_url;
+  const t = encodeURIComponent(`Halo kak Vita, saya sudah ${qris ? "bayar via QRIS" : "transfer"} untuk pesanan ${last.no} a.n. ${last.name} sebesar ${rp(last.total)}. Berikut bukti pembayarannya.`);
   return `<div class="box"><h1>Pesanan ${esc(last.no)} dibuat <button type="button" class="btn alt sm" style="vertical-align:middle;margin-left:6px" onclick="navigator.clipboard?.writeText('${esc(last.no)}').then(()=>toast('Nomor pesanan disalin!'))">Salin</button></h1>
-  <p>Transfer <b>${rp(last.total)}</b> ke:<br><b>${esc(settings.bank_info)}</b></p>
+  ${qris ? `<p>Scan QRIS di bawah dan bayar tepat senilai <b>${rp(last.total)}</b>, lalu kirim bukti pembayarannya ke admin:</p><img class="qris" src="${esc(settings.qris_url)}" alt="QRIS Pembayaran">` : `<p>Transfer <b>${rp(last.total)}</b> ke:<br><b>${esc(settings.bank_info)}</b></p>`}
   <div class="note" style="margin:14px 0 4px">Simpan atau hafalkan nomor pesanan <b>${esc(last.no)}</b> ya, supaya gampang kalau mau cek di menu <a href="#pesanan" style="color:var(--pri);font-weight:600">Status Pesanan</a>. Kalau lupa atau butuh bantuan, bisa langsung tanya admin via WhatsApp.</div>
-  <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${settings.whatsapp}?text=${t}">Kirim bukti transfer via WhatsApp</a></div>`;
+  <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${settings.whatsapp}?text=${t}">Kirim bukti ${qris ? "pembayaran" : "transfer"} via WhatsApp</a></div>`;
 }
 function pesananView() { return '<h1>Lihat Status Pesanan</h1><div class="box"><label for="cn">Nomor pesanan</label><input id="cn" placeholder="BQ-2612-1001"><label for="ch">Nomor HP saat memesan</label><input id="ch" type="tel" inputmode="numeric" placeholder="081234567890" oninput="this.value=this.value.replace(/\\D/g,\'\')"><button class="btn" onclick="cek()">Lihat Status</button></div><div id="hs" style="margin-top:14px"></div>'; }
 async function cek() {

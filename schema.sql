@@ -7,7 +7,7 @@ create table bouquet.admins(user_id uuid primary key references auth.users on de
 create function bouquet.is_admin() returns boolean language sql stable security definer set search_path=bouquet,public as
 $$ select exists(select 1 from bouquet.admins where user_id = auth.uid()) $$;
 
-create table bouquet.settings(id int primary key default 1 check(id=1), store_name text default 'Bouquet Cantik by Vita', whatsapp text default '6281234567890', bank_info text default 'BCA 1234567890 a.n. Vita');
+create table bouquet.settings(id int primary key default 1 check(id=1), store_name text default 'Bouquet Cantik by Vita', whatsapp text default '6281234567890', bank_info text default 'BCA 1234567890 a.n. Vita', qris_url text);
 insert into bouquet.settings default values;
 create table bouquet.areas(name text primary key, fee int not null default 0, active boolean default true);
 insert into bouquet.areas(name,fee) values ('Cibubur',15000),('Depok',20000),('Bogor',25000),('Kota Wisata',15000),('Legenda Wisata',15000),('Ciangsana',15000),('Cileungsi',20000),('Jonggol',35000);
@@ -16,7 +16,7 @@ create table bouquet.banners(id uuid primary key default gen_random_uuid(), imag
 create table bouquet.addons(id uuid primary key default gen_random_uuid(), name text not null, price int not null check(price>=0), active boolean default true);
 create table bouquet.product_addons(product_id uuid references bouquet.products on delete cascade, addon_id uuid references bouquet.addons on delete cascade, primary key(product_id,addon_id));
 create table bouquet.promos(id uuid primary key default gen_random_uuid(), code text unique not null, kind text check(kind in('percent','amount')), value int not null, min_order int default 0, starts_on date, ends_on date, quota int, used int default 0, active boolean default true);
-create table bouquet.orders(id uuid primary key default gen_random_uuid(), no text unique default ('BQ-'||to_char(now() at time zone 'Asia/Jakarta','YYMM')||'-'||nextval('bouquet.order_seq')), name text, phone text, area text, address text, deliver_on date, deliver_slot text, card_message text, note text, subtotal int, shipping int, discount int default 0, promo_code text, total int, status text default 'Menunggu pembayaran', deleted_at timestamptz, created_at timestamptz default now());
+create table bouquet.orders(id uuid primary key default gen_random_uuid(), no text unique default ('BQ-'||to_char(now() at time zone 'Asia/Jakarta','YYMM')||'-'||nextval('bouquet.order_seq')), name text, phone text, area text, address text, deliver_on date, deliver_slot text, card_message text, note text, payment_method text default 'Transfer', subtotal int, shipping int, discount int default 0, promo_code text, total int, status text default 'Menunggu pembayaran', deleted_at timestamptz, created_at timestamptz default now());
 create table bouquet.order_items(id uuid primary key default gen_random_uuid(), order_id uuid references bouquet.orders on delete cascade, product_name text, qty int, unit_price int, addons jsonb default '[]');
 create index on bouquet.orders(created_at desc);
 
@@ -58,8 +58,8 @@ begin
   if not found or s<pr.min_order or (pr.starts_on is not null and td<pr.starts_on) or (pr.ends_on is not null and td>pr.ends_on) or (pr.quota is not null and pr.used>=pr.quota) then raise exception 'Kode promo tidak berlaku.'; end if;
   d:=case when pr.kind='percent' then round(s*pr.value/100.0) else least(pr.value,s) end; code:=pr.code; update promos set used=used+1 where id=pr.id;
  end if;
- insert into orders(name,phone,area,address,deliver_on,deliver_slot,card_message,subtotal,shipping,discount,promo_code,total)
-  values(trim(p->>'name'),regexp_replace(p->>'phone','\D','','g'),a.name,trim(p->>'address'),dl,p->>'slot',p->>'card',s,a.fee,d,code,s+a.fee-d) returning * into o;
+ insert into orders(name,phone,area,address,deliver_on,deliver_slot,card_message,payment_method,subtotal,shipping,discount,promo_code,total)
+  values(trim(p->>'name'),regexp_replace(p->>'phone','\D','','g'),a.name,trim(p->>'address'),dl,p->>'slot',p->>'card',case when lower(coalesce(p->>'payment',''))='qris' then 'QRIS' else 'Transfer' end,s,a.fee,d,code,s+a.fee-d) returning * into o;
  insert into order_items(order_id,product_name,qty,unit_price,addons) select o.id,r->>'n',(r->>'q')::int,(r->>'u')::int,r->'a' from jsonb_array_elements(rws) r;
  return jsonb_build_object('no',o.no,'total',o.total);
 end $$;
