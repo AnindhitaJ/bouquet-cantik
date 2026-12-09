@@ -11,7 +11,8 @@ create table bouquet.settings(id int primary key default 1 check(id=1), store_na
 insert into bouquet.settings default values;
 create table bouquet.areas(name text primary key, fee int not null default 0, active boolean default true);
 insert into bouquet.areas(name,fee) values ('Cibubur',15000),('Depok',20000),('Bogor',25000),('Kota Wisata',15000),('Legenda Wisata',15000),('Ciangsana',15000),('Cileungsi',20000),('Jonggol',35000);
-create table bouquet.products(id uuid primary key default gen_random_uuid(), name text not null, category text, price int not null check(price>=0), description text, image_url text, active boolean default true, created_at timestamptz default now());
+create table bouquet.products(id uuid primary key default gen_random_uuid(), name text not null, category text, price int not null check(price>=0), compare_price int check(compare_price is null or compare_price>price), description text, image_url text, images jsonb default '[]', active boolean default true, created_at timestamptz default now());
+create table bouquet.banners(id uuid primary key default gen_random_uuid(), image_url text not null, title text, subtitle text, product_id uuid references bouquet.products on delete set null, sort_order int default 0, active boolean default true, created_at timestamptz default now());
 create table bouquet.addons(id uuid primary key default gen_random_uuid(), name text not null, price int not null check(price>=0), active boolean default true);
 create table bouquet.product_addons(product_id uuid references bouquet.products on delete cascade, addon_id uuid references bouquet.addons on delete cascade, primary key(product_id,addon_id));
 create table bouquet.promos(id uuid primary key default gen_random_uuid(), code text unique not null, kind text check(kind in('percent','amount')), value int not null, min_order int default 0, starts_on date, ends_on date, quota int, used int default 0, active boolean default true);
@@ -22,17 +23,18 @@ create index on bouquet.orders(created_at desc);
 -- Akses: publik hanya baca katalog; admin penuh; pesanan masuk lewat fungsi create_order
 alter table bouquet.admins enable row level security;
 do $$ declare t text; begin
- foreach t in array array['settings','areas','products','addons','product_addons','promos','orders','order_items'] loop
+ foreach t in array array['settings','areas','products','banners','addons','product_addons','promos','orders','order_items'] loop
   execute format('alter table bouquet.%I enable row level security', t);
   execute format('create policy admin_all on bouquet.%I for all to authenticated using (bouquet.is_admin()) with check (bouquet.is_admin())', t);
  end loop; end $$;
 create policy pub_settings on bouquet.settings for select using (true);
 create policy pub_areas on bouquet.areas for select using (active);
 create policy pub_products on bouquet.products for select using (active);
+create policy pub_banners on bouquet.banners for select using (active);
 create policy pub_addons on bouquet.addons for select using (active);
 create policy pub_pa on bouquet.product_addons for select using (true);
 grant usage on schema bouquet to anon, authenticated;
-grant select on bouquet.settings, bouquet.areas, bouquet.products, bouquet.addons, bouquet.product_addons to anon;
+grant select on bouquet.settings, bouquet.areas, bouquet.products, bouquet.banners, bouquet.addons, bouquet.product_addons to anon;
 grant select, insert, update, delete on all tables in schema bouquet to authenticated;
 
 -- Hitung & simpan pesanan di database (harga tidak bisa diubah dari browser)
@@ -59,6 +61,33 @@ begin
  return jsonb_build_object('no',o.no,'total',o.total);
 end $$;
 grant execute on function bouquet.create_order(jsonb) to anon, authenticated;
+
+-- Cek status pesanan oleh pembeli (cocokkan nomor pesanan + nomor HP)
+create function bouquet.track_order(p_no text, p_phone text) returns jsonb language plpgsql stable security definer set search_path=bouquet,public as $$
+declare o orders; its jsonb; ph text:=regexp_replace(coalesce(p_phone,''),'\D','','g');
+begin
+ if coalesce(trim(p_no),'')='' or length(ph)<9 then return null; end if;
+ select * into o from orders where upper(no)=upper(trim(p_no)) and phone=ph;
+ if not found then return null; end if;
+ select coalesce(jsonb_agg(jsonb_build_object('q',qty,'n',product_name)),'[]') into its from order_items where order_id=o.id;
+ return jsonb_build_object('no',o.no,'status',o.status,'deliver_on',o.deliver_on,'slot',o.deliver_slot,'area',o.area,'total',o.total,'items',its);
+end $$;
+grant execute on function bouquet.track_order(text, text) to anon, authenticated;
+
+-- Cek validitas & estimasi diskon kode promo sebelum checkout
+create function bouquet.check_promo(p_code text, p_subtotal int) returns jsonb language plpgsql stable security definer set search_path=bouquet,public as $$
+declare pr promos; d int; td date:=(now() at time zone 'Asia/Jakarta')::date;
+begin
+ if coalesce(trim(p_code),'')='' then return jsonb_build_object('ok',false,'msg','Masukkan kode promo.'); end if;
+ select * into pr from promos where lower(code)=lower(trim(p_code)) and active;
+ if not found then return jsonb_build_object('ok',false,'msg','Kode promo tidak ditemukan atau tidak aktif.'); end if;
+ if (pr.starts_on is not null and td<pr.starts_on) or (pr.ends_on is not null and td>pr.ends_on) then return jsonb_build_object('ok',false,'msg','Kode promo sudah kedaluwarsa atau belum berlaku.'); end if;
+ if pr.quota is not null and pr.used>=pr.quota then return jsonb_build_object('ok',false,'msg','Kuota kode promo sudah habis.'); end if;
+ if coalesce(p_subtotal,0)<pr.min_order then return jsonb_build_object('ok',false,'min_order',pr.min_order,'msg','Minimal belanja belum terpenuhi.'); end if;
+ d:=case when pr.kind='percent' then round(p_subtotal*pr.value/100.0) else least(pr.value,p_subtotal) end;
+ return jsonb_build_object('ok',true,'code',pr.code,'discount',d);
+end $$;
+grant execute on function bouquet.check_promo(text, int) to anon, authenticated;
 
 -- LANGKAH TERAKHIR: daftarkan akun admin Anda (ganti emailnya, akun harus sudah dibuat di Authentication > Users)
 -- insert into bouquet.admins select id from auth.users where email = 'email-anda@gmail.com';

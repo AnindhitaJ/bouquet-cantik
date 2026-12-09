@@ -1,4 +1,4 @@
-let settings = {}, areas = [], cur = null, last = null, prods = [], cats = [], cat = -1, q = "", sort = "new", promo = "", selArea = "", cart = JSON.parse(localStorage.getItem("cart") || "[]");
+let settings = {}, areas = [], cur = null, last = JSON.parse(sessionStorage.getItem("last") || "null"), prods = [], cats = [], cat = -1, q = "", sort = "new", promo = "", promoRes = null, selArea = "", cart = JSON.parse(localStorage.getItem("cart") || "[]");
 const save = () => { localStorage.setItem("cart", JSON.stringify(cart)); const n = cart.reduce((s, i) => s + i.qty, 0); $("cnt").textContent = n; $("cnt").hidden = !n; };
 const sub = () => cart.reduce((x, i) => x + i.unit * i.qty, 0);
 const OCC = { "Ulang tahun": "Selamat ulang tahun! Semoga selalu bahagia dan sehat.", "Anniversary": "Selamat anniversary. Terima kasih sudah menemani sampai hari ini.", "Romantis": "Untukmu yang selalu di hati.", "Selamat": "Selamat atas pencapaianmu! Kami ikut bangga.", "Wisuda": "Selamat wisuda! Semoga ilmunya berkah dan sukses selalu.", "Duka cita": "Turut berduka cita. Semoga keluarga diberi kekuatan dan ketabahan." };
@@ -12,7 +12,7 @@ async function route() {
   clearInterval(bnTimer); const h = location.hash.slice(1); $("seo").hidden = !!h; document.body.classList.remove("s");
   $("app").innerHTML = '<p class="mut">Memuat…</p>';
   $("app").innerHTML = h.startsWith("p-") ? await detail(h.slice(2)) : h == "pesanan" ? pesananView() : h == "keranjang" ? cartView() : h == "checkout" ? checkout() : h == "selesai" && last ? done() : await home();
-  scrollTo(0, 0); if (h == "checkout") upd(); if (h == "keranjang") updCart(); if (!h) { setBand(); initSlider(); }
+  scrollTo(0, 0); if (h == "checkout") { upd(); if (promo && !promoRes) cekPromo(); } if (h == "keranjang") updCart(); if (!h) { setBand(); initSlider(); }
 }
 const ico = (c) => /wisuda/i.test(c) ? "🎓" : /romant|anniv|valent/i.test(c) ? "💖" : /ulang|birth/i.test(c) ? "🎂" : /duka|bela/i.test(c) ? "🕊️" : "💐";
 const thumb = (c) => { const p = prods.find((x) => x.category == c && x.image_url); return p ? `<img src="${esc(p.image_url)}" alt="">` : ico(c); };
@@ -69,53 +69,72 @@ async function detail(id) {
   <div class="note">Melayani pengiriman: ${areas.map((a) => esc(a.name)).join(", ")}.<br>Pesanan dikonfirmasi lewat WhatsApp.</div>${p.description ? `<p class="desc">${esc(p.description)}</p>` : ""}
   <h3 class="step"><i>01</i> Kartu ucapan <small>opsional</small></h3><div class="chips">${Object.keys(OCC).map((k) => `<button type="button" class="chip" onclick="occ('${k}')">${k}</button>`).join("")}</div>
   <label for="to">Untuk (nama penerima)</label><input id="to"><label for="fr">Dari (nama pengirim)</label><input id="fr"><label for="msg">Pesan</label><textarea id="msg" rows="3" maxlength="200"></textarea>
-  ${cur.ad.length ? `<h3 class="step"><i>02</i> Tambahan</h3>` + cur.ad.map((a) => `<label class="chk"><input type="checkbox" class="ad" value="${a.id}"> ${esc(a.name)} (+${rp(a.price)})</label>`).join("") : ""}
-  <label for="qty">Jumlah</label><input id="qty" type="number" min="1" value="1"><button class="btn blk" onclick="addCart()">Tambah ke keranjang</button>
+  ${cur.ad.length ? `<h3 class="step"><i>02</i> Tambahan</h3>` + cur.ad.map((a) => `<label class="chk"><input type="checkbox" class="ad" value="${a.id}" onchange="updDet()"> ${esc(a.name)} (+${rp(a.price)})</label>`).join("") : ""}
+  <label for="qty">Jumlah</label><input id="qty" type="number" min="1" value="1" oninput="updDet()"><button class="btn blk" id="addb" onclick="addCart()">Tambah ke keranjang · ${rp(p.price)}</button>
   ${settings.whatsapp ? `<p class="help">Butuh bantuan? <a href="https://wa.me/${settings.whatsapp}" target="_blank" rel="noopener">Chat via WhatsApp</a></p>` : ""}</div></div>${relHtml}`;
 }
 const occ = (k) => { $("msg").value = OCC[k]; };
+function updDet() {
+  if (!cur || !$("addb")) return;
+  const ids = [...document.querySelectorAll(".ad:checked")].map((x) => x.value);
+  const ad = cur.ad.filter((a) => ids.includes(a.id)).reduce((s, a) => s + a.price, 0);
+  $("addb").textContent = "Tambah ke keranjang · " + rp((cur.p.price + ad) * Math.max(1, +$("qty").value || 1));
+}
 function addCart() {
   const ids = [...document.querySelectorAll(".ad:checked")].map((x) => x.value), ad = cur.ad.filter((a) => ids.includes(a.id));
   cart.push({ productId: cur.p.id, name: cur.p.name, img: cur.p.image_url || "", qty: Math.max(1, +$("qty").value || 1), unit: cur.p.price + ad.reduce((s, a) => s + a.price, 0), addonIds: ids, addonNames: ad.map((a) => a.name), to: $("to").value.trim(), from: $("fr").value.trim(), msg: $("msg").value.trim() });
   save(); location.hash = "keranjang";
 }
-const redraw = () => { $("app").innerHTML = cartView(); updCart(); };
-function updCart() { if (!$("ctt")) return; const a = areas.find((x) => x.name == selArea); $("cok").textContent = a ? rp(a.fee) : "Pilih area"; $("ctt").textContent = rp(sub() + (a ? a.fee : 0)); }
+const redraw = () => { $("app").innerHTML = cartView(); updCart(); if (promo) cekPromo(); };
+function updCart() {
+  if (!$("ctt")) return;
+  const a = areas.find((x) => x.name == selArea), d = promoRes?.ok ? promoRes.discount : 0;
+  if ($("cdsc")) { $("cdsc").hidden = !d; $("cdscv").textContent = "−" + rp(d); }
+  if ($("pmsg")) { $("pmsg").className = "pmsg" + (promoRes ? (promoRes.ok ? " ok" : " bad") : ""); $("pmsg").textContent = promoRes ? (promoRes.ok ? `Promo ${promoRes.code} diterapkan (−${rp(d)})` : promoRes.msg) : ""; }
+  $("cok").textContent = a ? rp(a.fee) : "Pilih area"; $("ctt").textContent = rp(Math.max(0, sub() - d) + (a ? a.fee : 0));
+}
+async function cekPromo() {
+  if (!promo) { promoRes = null; updCart(); upd(); return; }
+  const { data, error } = await db.rpc("check_promo", { p_code: promo, p_subtotal: sub() });
+  promoRes = error ? { ok: false, msg: "Gagal memeriksa promo." } : data && !data.ok && data.min_order ? { ok: false, msg: `Minimal belanja ${rp(data.min_order)} untuk promo ini.` } : data;
+  if (promoRes?.ok) promo = promoRes.code;
+  updCart(); upd();
+}
 const setArea = (v) => { selArea = v; updCart(); };
 const qty = (n, d) => { cart[n].qty = Math.max(1, cart[n].qty + d); save(); redraw(); };
 const del = (n) => { cart.splice(n, 1); save(); redraw(); };
 function cartView() {
   if (!cart.length) return '<div class="box"><p>Keranjangmu masih kosong. Yuk, pilih buket favoritmu dulu.</p><a class="btn" href="#">Lihat Koleksi Buket</a></div>';
   return `<h1>Keranjang <span class="pill">${cart.length}</span></h1><div class="two-col"><div>${cart.map((i, n) => `<div class="line">${i.img ? `<img src="${esc(i.img)}" alt="">` : '<div class="ph">💐</div>'}<div class="li"><b>${esc(i.name)}</b><div class="mut">${i.qty} × ${rp(i.unit)}</div>${i.addonNames.length ? `<div class="mut">+ ${esc(i.addonNames.join(", "))}</div>` : ""}${i.to || i.msg ? `<div class="gc"><b>Kartu ucapan</b> untuk ${esc(i.to || "-")}, dari ${esc(i.from || "-")}<br>${esc(i.msg || "")}</div>` : ""}<div class="q"><button onclick="qty(${n},-1)" aria-label="Kurangi">−</button><span>${i.qty}</span><button onclick="qty(${n},1)" aria-label="Tambah">+</button><button class="x" onclick="del(${n})">Hapus</button></div></div><b>${rp(i.unit * i.qty)}</b></div>`).join("")}</div>
-  <aside class="sumbox"><label for="pr">Kode promo</label><input id="pr" value="${esc(promo)}" oninput="promo=this.value.trim()"><label for="ca">Area pengiriman</label><select id="ca" onchange="setArea(this.value)"><option value="">Pilih area untuk lihat ongkir</option>${areas.map((a) => `<option${a.name == selArea ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select><div class="sum" style="margin-top:12px"><span>Subtotal</span><span>${rp(sub())}</span></div><div class="sum"><span>Perkiraan ongkir</span><span id="cok"></span></div><div class="sum tot"><span>Estimasi total</span><b id="ctt"></b></div><p class="mut" style="font-size:13px">Potongan promo diterapkan saat pesanan dibuat. Pembayaran lewat transfer dan dikonfirmasi via WhatsApp.</p><a class="btn blk" href="#checkout">Lanjutkan Pemesanan</a></aside></div>`;
+  <aside class="sumbox"><label for="pr">Kode promo</label><div class="prow"><input id="pr" value="${esc(promo)}" placeholder="Contoh: HEMAT10" oninput="promo=this.value.trim();promoRes=null;updCart()" onkeydown="if(event.key==='Enter'){event.preventDefault();cekPromo()}"><button type="button" class="btn alt sm" onclick="cekPromo()">Pakai</button></div><div id="pmsg" class="pmsg"></div><label for="ca">Area pengiriman</label><select id="ca" onchange="setArea(this.value)"><option value="">Pilih area untuk lihat ongkir</option>${areas.map((a) => `<option${a.name == selArea ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select><div class="sum" style="margin-top:12px"><span>Subtotal</span><span>${rp(sub())}</span></div><div class="sum" id="cdsc" hidden><span>Diskon promo</span><span id="cdscv"></span></div><div class="sum"><span>Perkiraan ongkir</span><span id="cok"></span></div><div class="sum tot"><span>Estimasi total</span><b id="ctt"></b></div><p class="mut" style="font-size:13px">Pembayaran lewat transfer dan dikonfirmasi via WhatsApp.</p><a class="btn blk" href="#checkout">Lanjutkan Pemesanan</a></aside></div>`;
 }
-const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const wibNow = () => new Date(Date.now() + 7 * 36e5), wibHour = () => wibNow().getUTCHours();
 const mark = () => document.querySelectorAll(".dc").forEach((b) => b.classList.toggle("on", b.dataset.d == $("tg").value));
 const pickD = (v) => { $("tg").value = v; mark(); };
 const pickT = (b) => { $("jm").value = b.dataset.t; document.querySelectorAll(".tc").forEach((x) => x.classList.toggle("on", x === b)); };
 function checkout() {
   if (!cart.length) return cartView();
-  const cut = wibHour() >= (CFG.CUTOFF_HOUR ?? 15);
-  const days = [...Array(7)].map((_, i) => { const d = new Date(Date.now() + i * 864e5); return `<button type="button" class="dc" data-d="${ymd(d)}"${i == 0 && cut ? " disabled" : ""} onclick="pickD('${ymd(d)}')"><b>${i == 0 ? "Hari ini" : i == 1 ? "Besok" : d.toLocaleDateString("id-ID", { weekday: "short" })}</b><span>${d.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span></button>`; }).join("");
+  const cut = wibHour() >= (CFG.CUTOFF_HOUR ?? 15), wibDay = (i) => new Date(Date.now() + 7 * 36e5 + i * 864e5), minD = wibDay(cut ? 1 : 0).toISOString().slice(0, 10);
+  const days = [...Array(7)].map((_, i) => { const d = wibDay(i), v = d.toISOString().slice(0, 10); return `<button type="button" class="dc${v == minD ? " on" : ""}" data-d="${v}"${i == 0 && cut ? " disabled" : ""} onclick="pickD('${v}')"><b>${i == 0 ? "Hari ini" : i == 1 ? "Besok" : d.toLocaleDateString("id-ID", { weekday: "short", timeZone: "UTC" })}</b><span>${d.toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "UTC" })}</span></button>`; }).join("");
   const slots = [["Pagi", "09.00–12.00"], ["Siang", "12.00–15.00"], ["Sore", "15.00–18.00"]].map(([n, t], i) => `<button type="button" class="tc${i ? "" : " on"}" data-t="${t}" onclick="pickT(this)"><b>${n}</b><span>${t}</span></button>`).join("");
   return `<a class="back" href="#keranjang">‹ Kembali ke keranjang</a><h1>Detail Pemesanan</h1><div class="two-col"><div>
   <div class="box"><h3 class="step">Penerima</h3><label for="nm">Nama</label><input id="nm" autocomplete="name"><label for="hp">Nomor HP (WhatsApp)</label><input id="hp" type="tel" autocomplete="tel"></div>
   <div class="box"><h3 class="step">Alamat</h3><label for="ar">Area pengiriman</label><select id="ar" onchange="selArea=this.value;upd()">${areas.map((a) => `<option${a.name == selArea ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select><label for="al">Alamat lengkap</label><textarea id="al" rows="3"></textarea></div>
-  <div class="box"><h3 class="step">Jadwal kirim</h3><div class="dcs">${days}</div><p class="mut" style="font-size:13px;margin:8px 0 0">Pesanan untuk hari ini diterima sebelum pukul ${String(CFG.CUTOFF_HOUR ?? 15).padStart(2, "0")}.00.</p><label for="tg">Atau pilih tanggal lain</label><input id="tg" type="date" min="${ymd(new Date(Date.now() + (cut ? 864e5 : 0)))}" onchange="mark()"><label>Jam kirim</label><div class="tcs">${slots}</div><input id="jm" type="hidden" value="09.00–12.00"></div></div>
-  <aside class="sumbox"><h3 class="step">Ringkasan</h3>${cart.map((i) => `<div class="sum"><span>${i.qty}× ${esc(i.name)}</span><span>${rp(i.unit * i.qty)}</span></div>`).join("")}<div class="sum"><span>Subtotal</span><span id="sb"></span></div><div class="sum"><span>Ongkir</span><span id="ok"></span></div>${promo ? `<div class="sum"><span>Kode promo</span><span>${esc(promo)}</span></div>` : ""}<div class="sum tot"><span>Total (sebelum promo)</span><b id="tt"></b></div>
-  <p class="mut" style="font-size:13px">Pembayaran lewat transfer ke ${esc(settings.bank_info || "rekening toko")}. Total akhir (termasuk promo) muncul setelah pesanan dibuat.</p><div class="err" id="err" role="alert"></div><button class="btn blk" id="go" onclick="submit()">Buat Pesanan</button></aside></div>`;
+  <div class="box"><h3 class="step">Jadwal kirim</h3><div class="dcs">${days}</div><p class="mut" style="font-size:13px;margin:8px 0 0">Pesanan untuk hari ini diterima sebelum pukul ${String(CFG.CUTOFF_HOUR ?? 15).padStart(2, "0")}.00.</p><label for="tg">Atau pilih tanggal lain</label><input id="tg" type="date" min="${minD}" value="${minD}" onchange="mark()"><label>Jam kirim</label><div class="tcs">${slots}</div><input id="jm" type="hidden" value="09.00–12.00"></div></div>
+  <aside class="sumbox"><h3 class="step">Ringkasan</h3>${cart.map((i) => `<div class="sum"><span>${i.qty}× ${esc(i.name)}</span><span>${rp(i.unit * i.qty)}</span></div>`).join("")}<div class="sum"><span>Subtotal</span><span id="sb"></span></div><div class="sum" id="dsc" hidden><span>Diskon promo</span><span id="dscv"></span></div><div class="sum"><span>Ongkir</span><span id="ok"></span></div><div class="sum tot"><span>Total</span><b id="tt"></b></div>
+  <p class="mut" style="font-size:13px">Pembayaran lewat transfer ke ${esc(settings.bank_info || "rekening toko")}.</p><div class="err" id="err" role="alert"></div><button class="btn blk" id="go" onclick="submit()">Buat Pesanan</button></aside></div>`;
 }
 function upd() {
-  if (!$("ar")) return; const f = areas.find((a) => a.name == $("ar").value)?.fee || 0, s = sub();
-  $("sb").textContent = rp(s); $("ok").textContent = rp(f); $("tt").textContent = rp(s + f);
+  if (!$("ar")) return; const f = areas.find((a) => a.name == $("ar").value)?.fee || 0, s = sub(), d = promoRes?.ok ? promoRes.discount : 0;
+  if ($("dsc")) { $("dsc").hidden = !d; $("dscv").textContent = "−" + rp(d); }
+  $("sb").textContent = rp(s); $("ok").textContent = rp(f); $("tt").textContent = rp(Math.max(0, s - d) + f);
 }
 async function submit() {
   const v = (i) => $(i).value.trim(); $("err").textContent = ""; if (v("tg") && v("tg") == wibNow().toISOString().slice(0, 10) && wibHour() >= (CFG.CUTOFF_HOUR ?? 15)) { $("err").textContent = "Pesanan untuk hari ini sudah ditutup. Silakan pilih tanggal kirim besok atau setelahnya."; return; } $("go").disabled = true;
   const kartu = cart.filter((i) => i.to || i.from || i.msg).map((i) => `${i.name}: untuk ${i.to || "-"}, dari ${i.from || "-"}. ${i.msg || ""}`).join("\n");
   const { data, error } = await db.rpc("create_order", { p: { name: v("nm"), phone: v("hp"), area: v("ar"), address: v("al"), deliverOn: v("tg"), slot: v("jm"), card: kartu, promo, items: cart } });
   $("go").disabled = false; if (error) { $("err").textContent = error.message; return; }
-  last = { ...data, name: v("nm") }; cart = []; promo = ""; save(); location.hash = "selesai";
+  last = { ...data, name: v("nm") }; sessionStorage.setItem("last", JSON.stringify(last)); cart = []; promo = ""; promoRes = null; save(); location.hash = "selesai";
 }
 function done() {
   const t = encodeURIComponent(`Halo kak Vita, saya sudah transfer untuk pesanan ${last.no} a.n. ${last.name} sebesar ${rp(last.total)}. Berikut bukti transfernya.`);
