@@ -116,7 +116,8 @@ footer{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .qris{display:block;max-width:260px;width:100%;border-radius:12px;border:1px solid var(--line);margin:12px 0;background:#fff}
 .pms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .faq{max-width:1180px;margin:0 auto 28px;padding:0 18px}.faq h2{font-size:22px;margin:0 0 14px}
-.faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.faq-g{display:grid;gap:10px}@media(min-width:800px){.faq-g{grid-template-columns:1fr 1fr;align-items:start}}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0}
 .faq summary{font-weight:700;font-size:14px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .faq summary::after{content:"+";font-size:18px;color:var(--pri);font-weight:700}.faq details[open] summary::after{content:"−"}
 .faq details p{margin:10px 0 0;color:var(--mut);font-size:14px;line-height:1.55}
