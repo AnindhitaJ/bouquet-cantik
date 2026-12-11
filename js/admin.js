@@ -9,7 +9,7 @@ async function init() {
   tab("produk");
 }
 async function login() { const { error } = await db.auth.signInWithPassword({ email: $("em").value, password: $("pw").value }); error ? $("err").textContent = "Email atau password salah." : init(); }
-const tab = (t) => { document.querySelectorAll("#nav a[data-t]").forEach((a) => a.classList.toggle("on", a.dataset.t == t)); return ({ produk, banner, pesanan, laporan, addon, promo, pengaturan })[t](); };
+const tab = (t) => { document.querySelectorAll("#nav a[data-t]").forEach((a) => a.classList.toggle("on", a.dataset.t == t)); return ({ produk, banner, pesanan, laporan, kalkulator, addon, promo, pengaturan })[t](); };
 let prodList = [], fOpen = false;
 async function produk() {
   const { data: l } = await db.from("products").select().order("created_at", { ascending: false });
